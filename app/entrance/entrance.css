@@ -3074,3 +3074,25 @@ button {
 :host([data-paused="true"]) *, :host([data-paused="true"]) *::before, :host([data-paused="true"]) *::after { animation-play-state: paused !important; }
 .guest-entry { text-decoration: none; white-space: nowrap; }
 .social-options { grid-template-columns: repeat(auto-fit, minmax(min(100%, 84px), 1fr)); }
+
+/* Keep the animated entrance intact while linking its account surface to the new site palette. */
+:host{
+  --ink:#171b3b;
+  --paper:rgba(255,249,247,.97);
+  --paper-muted:#61677c;
+  --line:rgba(48,52,91,.14);
+}
+.auth-shell{
+  border-color:rgba(255,255,255,.72);
+  background:#fff9f7;
+  box-shadow:0 27px 80px rgba(28,39,62,.23),inset 0 1px rgba(255,255,255,.82);
+}
+.lagoon-panel{background:linear-gradient(155deg,rgba(220,238,255,.77),rgba(255,229,222,.67))}
+.form-panel{background:var(--paper);border-left-color:var(--line)}
+.form-heading h1{color:var(--ink)}
+.brand-mark,.primary-action{border-color:#dd435f;background:#dd435f}
+.primary-action:hover{background:#c93552}
+.guest-entry,.social-action{border-color:var(--line);background:#fff;color:var(--ink)}
+.guest-entry:hover,.social-action:hover{border-color:#dd435f}
+.blinga-badge{border-color:rgba(221,67,95,.23);border-radius:13px;background:#171b3b}
+.blinga-badge__accent{color:#ff8fa2}

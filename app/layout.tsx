@@ -4,6 +4,7 @@ import "./global-styles.css";
 import "lenis/dist/lenis.css";
 import "./refined-dark-ui.css";
 import "./theme.css";
+import "./pastel-ui.css";
 import SiteEffects from "./site-effects";
 
 const geistSans = Geist({
@@ -33,7 +34,7 @@ export default function RootLayout({
   return (
     <html lang="zh-CN" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: `try{var t=localStorage.getItem("blinga-color-theme");document.documentElement.dataset.theme=t==="light"?"light":"dark";document.documentElement.style.colorScheme=document.documentElement.dataset.theme}catch(e){document.documentElement.dataset.theme="dark"}` }} />
+        <script dangerouslySetInnerHTML={{ __html: `try{var t=localStorage.getItem("blinga-color-theme");document.documentElement.dataset.theme=t==="dark"?"dark":"light";document.documentElement.style.colorScheme=document.documentElement.dataset.theme}catch(e){document.documentElement.dataset.theme="light";document.documentElement.style.colorScheme="light"}` }} />
       </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}

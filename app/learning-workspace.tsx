@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Image from "next/image";
 import {
   memo,
   useCallback,
@@ -1184,7 +1185,8 @@ function LessonNotes({
   );
 }
 
-export default function Home() {
+export default function Home({ initialWelcome = false }: { initialWelcome?: boolean }) {
+  const [showWelcome, setShowWelcome] = useState(initialWelcome);
   const [lang, setLang] = useState<Lang>("Python");
   const [topicByLang, setTopicByLang] = useState<Record<Lang, number>>(() => normalizeCourseTopics({ Python: 3 }));
   const [activeView, setActiveView] = useState<WorkspaceView>("learn");
@@ -1307,6 +1309,7 @@ export default function Home() {
     const isSameCourse = nextLanguage === lang && safeTopicIndex === selectedTopicIndex;
 
     setLang(nextLanguage);
+    setShowWelcome(false);
     setTopicByLang((current) => ({ ...current, [nextLanguage]: safeTopicIndex }));
     setActiveView(nextView);
     setOpenedViews((current) => current.includes(nextView) ? current : [...current, nextView]);
@@ -1489,7 +1492,10 @@ export default function Home() {
       }
     };
 
-    const onPopState = () => readCourseFromUrl();
+    const onPopState = () => {
+      setShowWelcome(!new URLSearchParams(window.location.search).has("lang"));
+      readCourseFromUrl();
+    };
     readCourseFromUrl();
     void loadProgress();
     window.addEventListener("popstate", onPopState);
@@ -1774,7 +1780,7 @@ export default function Home() {
   }
 
   return (
-    <main className="learning-workspace">
+    <main className={`learning-workspace${showWelcome ? " is-welcome" : ""}`}>
         <div className="ambient one" /><div className="ambient two" />
         <header className="topbar glass" inert={searchOpen ? true : undefined} aria-hidden={searchOpen || undefined}>
           <a className="brand" href="#learn" onClick={(event) => { event.preventDefault(); navigateToWorkspaceView("learn"); }}><span className="brandmark">&lt;/&gt;</span><span>Blinga <span>coding</span></span></a>
@@ -1788,6 +1794,34 @@ export default function Home() {
           </nav>
           <div className="header-actions"><button ref={searchTriggerRef} className="search-trigger" onClick={openSearch}>⌕ <span>搜索知识点</span></button><ThemeToggle /><AccountMenu /></div>
         </header>
+
+        {showWelcome && <section className="learning-overview" aria-labelledby="learning-overview-title">
+          <div className="learning-overview-hero">
+            <div className="learning-overview-copy">
+              <span className="learning-overview-eyebrow">用好奇心，写出下一行代码</span>
+              <h1 id="learning-overview-title">让每一个创意，<br />都能变成<span>代码</span></h1>
+              <p>从基础知识到项目实训，沿着自己的节奏学习编程。看懂原理、动手练习，让每一步都有收获。</p>
+              <div className="learning-overview-actions">
+                <button type="button" onClick={() => navigateToCourse(lang, topicByLang[lang])}>▶ 开始学习</button>
+                <a href="#learning-path">探索学习路径 ↗</a>
+              </div>
+            </div>
+            <div className="learning-overview-art" aria-hidden="true"><Image src="/pastel-coding-hero.webp" width={768} height={512} alt="" priority unoptimized /></div>
+            <div className="learning-overview-progress">
+              <h2>我的学习进度 <span aria-hidden="true">✦</span></h2>
+              <p>{progressReady ? `已完成 ${Object.values(completedTopics).reduce((sum, topics) => sum + topics.length, 0)} 个知识点` : "正在读取学习进度…"}</p>
+              <div className="learning-overview-progress-track"><span style={{ width: `${Math.min(100, (completedForCurrentLanguage.length / lesson.topics.length) * 100)}%` }} /></div>
+              <div className="learning-overview-current"><b>{lang}</b><span>{lesson.title}</span></div>
+              <button type="button" onClick={() => navigateToCourse(lang, topicByLang[lang])}>继续学习 →</button>
+            </div>
+          </div>
+          <div className="learning-overview-tiles" id="learning-path">
+            <a href={`/courses/${languageSlugs[lang]}`}><span>⌘</span><div><b>编程入门</b><small>从基础知识出发，建立清晰的编程思维。</small></div><i aria-hidden="true">↗</i></a>
+            <a href={buildCourseUrl(lang, topicByLang[lang], "map")}><span>◈</span><div><b>知识图谱</b><small>看见知识间的联系，找到下一步方向。</small></div><i aria-hidden="true">↗</i></a>
+            <a href={buildCourseUrl(lang, topicByLang[lang], "lab")}><span>▣</span><div><b>在线实训</b><small>在编辑器中运行代码，即时验证想法。</small></div><i aria-hidden="true">↗</i></a>
+          </div>
+          <div className="learning-overview-language-links"><h2>选择一门语言，继续探索</h2><div>{languageOrder.map((language) => <a href={`/courses/${languageSlugs[language]}`} key={language}>{language}<span aria-hidden="true">→</span></a>)}</div></div>
+        </section>}
 
         <div className={`search-overlay ${searchOpen ? "open" : ""}`} hidden={!searchOpen} onMouseDown={(event) => { if (event.currentTarget === event.target) closeSearch(); }}>
           <div ref={searchDialogRef} className="search-dialog glass" role="dialog" aria-modal="true" aria-labelledby="global-search-title" onKeyDown={handleSearchDialogKeyDown}>
@@ -1879,6 +1913,7 @@ export default function Home() {
             <div className="breadcrumb">学习中心 <span>/</span> {lang} <span>/</span> 第 {String(topicByLang[lang] + 1).padStart(2, "0")} 节</div>
             <div className="lesson-head">
               <div><p>{lesson.kicker}</p><h1>{lesson.title}</h1><div className="meta"><span>◉ 3 个练习</span><span className="level">基础</span><span>{currentTopicCompleted ? "✓ 当前知识点已完成" : "通过自动判题后记录完成"}</span></div></div>
+              <div className="lesson-head-art" aria-hidden="true"><Image src="/pastel-coding-hero.webp" width={768} height={512} alt="" unoptimized /></div>
               <div className="pager">
                 <button
                   disabled={isFirstTopic}
