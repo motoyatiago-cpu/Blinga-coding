@@ -1,0 +1,116 @@
+.studio-graph { display: grid; gap: 12px; color: var(--text); min-width: 0; }
+.studio-graph-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.studio-graph-head p { margin: 0 0 5px; color: var(--muted); font-weight: 650; font-size: .84rem; }
+.studio-graph-head h1 { display: flex; align-items: center; gap: .6rem; margin: 0; font-size: clamp(1.35rem,2.05vw,2.05rem); font-weight: 850; letter-spacing: -.035em; overflow-wrap: anywhere; }
+.studio-graph-head h1 svg { flex: none; width: 1.2em; height: 1.2em; color: var(--purple); }
+.studio-graph-tools { display: flex; flex-wrap: wrap; gap: 6px; }
+.studio-graph :is(.studio-graph-tools,.studio-graph-hint) button {
+  padding: 0 12px;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--studio-panel);
+  color: var(--text);
+  font-weight: 700;
+  font-size: .84rem;
+}
+.studio-graph :is(.studio-graph-tools,.studio-graph-hint) button[data-primary] { border-color: transparent; background: var(--studio-coral); color: var(--studio-coral-ink); }
+.studio-graph :is(.studio-graph-tools,.studio-graph-hint) button:disabled { opacity: .55; cursor: not-allowed; }
+.studio-graph :is(.studio-graph-tools,.studio-graph-hint) button:hover:not(:disabled) { filter: brightness(.94); }
+html[data-theme] .studio-graph-canvas.graph-shell {
+  position: relative;
+  height: clamp(440px, 66dvh, 730px);
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--studio-radius);
+  background: color-mix(in srgb, var(--cozy-card) 78%, var(--cozy-peach));
+  box-shadow: var(--studio-shadow);
+  overflow: hidden;
+}
+html[data-theme] .studio-graph-canvas .react-flow__background { background: transparent; }
+html[data-theme] .studio-graph-canvas .react-flow__controls {
+  box-shadow: var(--studio-shadow);
+  background: var(--studio-panel);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  overflow: hidden;
+  z-index: 6;
+}
+html[data-theme] .studio-graph-canvas .react-flow__controls-button {
+  display: grid;
+  width: 43px;
+  height: 43px;
+  place-items: center;
+  background: var(--studio-panel);
+  color: var(--text);
+  border-color: var(--line);
+}
+html[data-theme] .studio-graph-canvas .react-flow__controls-button:hover { background: var(--cozy-lilac); }
+.studio-graph-canvas .react-flow__controls-button svg { fill: currentColor; }
+html[data-theme] .studio-graph-canvas .react-flow__minimap {
+  --xy-minimap-mask-background-color: color-mix(in srgb, var(--bg) 64%, transparent);
+  --xy-minimap-background-color: var(--cozy-card);
+  width: 146px;
+  height: 96px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--cozy-card);
+  overflow: hidden;
+}
+.studio-graph-node {
+  --node-tint: var(--node-color);
+  --node-fill: color-mix(in srgb, var(--node-tint) 25%, var(--cozy-card));
+  width: 246px;
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 13px 15px 10px;
+  border: 1.6px solid color-mix(in srgb, var(--node-tint) 52%, var(--line));
+  border-radius: 21px;
+  color: var(--text);
+  background: linear-gradient(155deg, var(--cozy-card), var(--node-fill));
+  box-shadow: 0 4px 9px color-mix(in srgb, var(--node-tint) 23%, transparent);
+}
+.studio-graph-node[data-root="true"] {
+  --node-tint: #a98aee;
+  border-radius: 28px;
+  background: linear-gradient(140deg, var(--cozy-lilac), var(--node-fill));
+}
+.studio-graph-node.is-selected { outline: 2px solid var(--purple); outline-offset: 3px; }
+.studio-graph-node .node-topline { display: flex; align-items: center; justify-content: space-between; }
+.studio-graph-node .node-topline span { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 12px; font-weight: 700; }
+.studio-graph-node .node-topline svg { color: color-mix(in srgb, var(--node-tint) 50%, var(--text)); }
+.studio-graph-node :is(.node-title,.node-description) {
+  display: block;
+  width: 100%;
+  padding: 3px 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+}
+.studio-graph-node .node-title { font-size: 19px; font-weight: 840; }
+.studio-graph-node .node-description { font-size: 14px; line-height: 1.35; field-sizing: content; min-height: 36px; max-height: 80px; resize: none; }
+.studio-graph-node .node-delete { width: 30px; height: 30px; border: 0; border-radius: 8px; color: var(--text); font-size: 19px; background: transparent; }
+.studio-graph-node .node-delete:hover { background: var(--cozy-peach); }
+.studio-graph-node .node-color { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--muted); }
+.studio-graph-node:not(:hover):not(:focus-within):not(.is-selected) :is(.node-delete,.node-color) { opacity: 0; }
+.studio-graph-node .node-color input { padding: 0; width: 32px; height: 19px; border-radius: 9px; border: 0; background: transparent; }
+.studio-graph-node .react-flow__handle { width: 11px; height: 11px; border: 1px solid var(--cozy-card); background: var(--node-tint); }
+.studio-graph-node .react-flow__handle[data-handleid="in-right"], .studio-graph-node .react-flow__handle[data-handleid="out-left"] { top: 68%; }
+.studio-graph-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 17px; box-shadow: var(--studio-shadow); background: linear-gradient(110deg,var(--cozy-lilac),var(--studio-panel)); }
+.studio-graph-hint > div { flex: 0 1 auto; margin-inline-end: 12px; }
+.studio-graph-hint b { font-size: .93rem; }
+.studio-graph-hint p { color: var(--muted); margin: 4px 0 0; font-size: .84rem; }
+@media (max-width: 740px) {
+  html[data-theme] .studio-graph-canvas.graph-shell { height: clamp(360px, 60dvh, 540px); }
+  html[data-theme] .studio-graph-canvas .react-flow__minimap { width: 103px; height: 67px; }
+  .studio-graph-hint > div { flex-basis: 100%; }
+}
+@media (hover: none) { .studio-graph-node:not(:hover):not(:focus-within):not(.is-selected) :is(.node-delete,.node-color) { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .studio-graph-canvas .react-flow__edge.animated path { animation: none; } }
+@media print {
+  body.print-mindmap #map :is(.studio-graph-tools,.studio-graph-hint) { display: none !important; }
+  body.print-mindmap #map .studio-graph-node { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}

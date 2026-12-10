@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import CodeViewerDialog, { type CodeRecordRequest } from "../code-viewer-dialog";
 import ThemeToggle from "../theme-toggle";
+import { SecondaryIllustration, SecondaryTopbar } from "../studio-secondary";
 import ProfileEntry from "./profile-entry";
 import { buildCourseUrl } from "../course-links";
 import { languageOrder } from "../../data/languages";
@@ -416,10 +417,14 @@ export default function ProfileClient() {
 
   if (!session.authenticated) {
     return (
-      <ProfileEntry ready><main className="profile-gate">
-        <div className="profile-orb one" /><div className="profile-orb two" />
-        <a className="profile-brand" href="/home"><i>&lt;/&gt;</i><span>Blinga <b>coding</b></span></a>
+      <ProfileEntry ready><main className="profile-gate studio-profile-gate">
+        <SecondaryTopbar label="个人主页导航" links={[
+          { href: "/home", label: "学习中心" },
+          { href: "/profile", label: "个人主页", active: true },
+        ]}><ThemeToggle /></SecondaryTopbar>
+        <div className="studio-profile-gate-body">
         <section className="profile-gate-card glass">
+          <span className="studio-section-chip">个人主页</span>
           <h1>你的学习，归于一个账号</h1>
           <p>登录后可同步课程进度、运行历史、代码草稿、学习笔记和个人偏好。</p>
           {message && <div className="profile-message error" role="status">{message}</div>}
@@ -438,6 +443,8 @@ export default function ProfileClient() {
           ) : null}
           <a className="profile-back" href="/home">← 返回学习中心</a>
         </section>
+        <SecondaryIllustration />
+        </div>
       </main></ProfileEntry>
     );
   }
@@ -447,12 +454,12 @@ export default function ProfileClient() {
   }
 
   return (
-    <ProfileEntry ready reduceMotion={profile.preferences.reduceMotion}><main className="profile-page">
-      <div className="profile-orb one" /><div className="profile-orb two" />
-      <header className="profile-topbar glass">
-        <a className="profile-brand" href="/home"><i>&lt;/&gt;</i><span>Blinga <b>coding</b></span></a>
-        <div className="profile-topbar-actions"><ThemeToggle /><a href="/review">错题复习</a><a href="/home">返回学习中心</a></div>
-      </header>
+    <ProfileEntry ready reduceMotion={profile.preferences.reduceMotion}><main className="profile-page studio-secondary-page">
+      <SecondaryTopbar label="账户导航" links={[
+        { href: "/home", label: "学习中心" },
+        { href: "/profile", label: "个人主页", active: true },
+        { href: "/review", label: "错题复习" },
+      ]}><ThemeToggle /></SecondaryTopbar>
 
       <div className="profile-layout">
         <aside className="profile-sidebar glass" data-lenis-prevent>
@@ -469,7 +476,7 @@ export default function ProfileClient() {
           </div>
           <nav aria-label="个人主页导航">
             {tabs.map((item) => (
-              <button className={tab === item.id ? "active" : ""} key={item.id} onClick={() => changeTab(item.id)}>
+              <button type="button" aria-current={tab === item.id ? "page" : undefined} className={tab === item.id ? "active" : ""} key={item.id} onClick={() => changeTab(item.id)}>
                 <span>{item.label}</span>
               </button>
             ))}
@@ -485,10 +492,12 @@ export default function ProfileClient() {
 
           {tab === "overview" && <div className="profile-overview">
             <section className="profile-hero-card glass">
-              <div><span>欢迎回来</span><h2>{profile.user.displayName}</h2></div>
+              <div><span className="studio-section-chip">欢迎回来</span><h2>{profile.user.displayName}</h2>
               {overview.continueLearning
                 ? <a href={buildCourseUrl(overview.continueLearning.language, overview.continueLearning.topicIndex)}>继续 {overview.continueLearning.language}</a>
                 : <a href="/home#learn">开始第一节课</a>}
+              </div>
+              <SecondaryIllustration />
             </section>
             <div className="profile-stats">
               {[

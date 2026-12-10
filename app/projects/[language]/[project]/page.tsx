@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getProjectBlueprint } from "../../../../data/project-blueprints";
 import ThemeToggle from "../../../theme-toggle";
+import { SecondaryTopbar } from "../../../studio-secondary";
 import ProjectWorkflow from "../../project-workflow";
 
 type ProjectPageProps = { params: Promise<{ language: string; project: string }> };
@@ -18,12 +19,12 @@ export default async function ProjectDetailPage({ params }: ProjectPageProps) {
   const project = getProjectBlueprint(value.language, value.project);
   if (!project) notFound();
 
-  return <main className="projects-page project-detail-page">
-    <header className="projects-topbar">
-      <Link className="projects-brand" href="/home"><span aria-hidden="true">&lt;/&gt;</span><b>Blinga <em>coding</em></b></Link>
-      <nav aria-label="项目实战导航"><Link href="/home">学习中心</Link><Link href="/projects" aria-current="page">项目实战</Link><Link href="/forum">用户论坛</Link></nav>
-      <ThemeToggle />
-    </header>
+  return <main className="projects-page project-detail-page studio-secondary-page">
+    <SecondaryTopbar label="项目实战导航" links={[
+      { href: "/home", label: "学习中心" },
+      { href: "/projects", label: "项目实战" },
+      { href: "/forum", label: "用户论坛" },
+    ]}><ThemeToggle /></SecondaryTopbar>
 
     <div className="project-detail-shell">
       <nav className="project-breadcrumb" aria-label="面包屑">

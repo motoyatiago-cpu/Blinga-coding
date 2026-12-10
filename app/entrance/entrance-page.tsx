@@ -10,10 +10,10 @@ import networkCss from "./network.css?raw";
 import { createRuntime } from "./runtime";
 import { createAuthHandlers } from "./auth-api";
 
-export default function EntrancePage({ author = false }: { author?: boolean }) {
+export default function EntrancePage({ author = false, startWithIntro = false }: { author?: boolean; startWithIntro?: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   const [root, setRoot] = useState<ShadowRoot | null>(null);
-  const [intro, setIntro] = useState<string | null>(null);
+  const [intro, setIntro] = useState<string | null>(startWithIntro && !author ? "/home" : null);
   useEffect(() => {
     if (!host.current) return;
     // Old course bookmarks (including the pet's AI shortcut) retain their meaning.

@@ -29,21 +29,19 @@ async function render(pathname = "/home") {
   );
 }
 
-test("server-renders the Blinga coding learning workspace", async () => {
+test("server-renders the Bento homepage separately from the lesson workspace", async () => {
   const response = await render();
   assert.equal(response.status, 200);
   assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
 
   const html = await response.text();
   assert.match(html, /<title>Blinga coding · AI 编程学习平台<\/title>/i);
-  assert.match(html, /学习中心/);
-  assert.match(html, /Python 循环结构/);
-  assert.match(html, /概念与示例/);
-  assert.match(html, /编写与运行/);
-  assert.match(html, /梳理知识/);
-  assert.match(html, /记录复习/);
-  assert.doesNotMatch(html, /动态知识图谱/);
-  assert.doesNotMatch(html, /在线实训沙盒/);
+  assert.match(html, /class="studio-home"/);
+  assert.match(html, /让每一个创意/);
+  assert.match(html, /我的学习进度/);
+  assert.match(html, /学习动态/);
+  assert.match(html, /在线实训/);
+  assert.doesNotMatch(html, /class="studio-reader-main"|class="studio-lab"|class="studio-graph"/);
   assert.doesNotMatch(html, /knowledge-graph-[^"']+\.(?:js|css)/);
   assert.doesNotMatch(html, /停止输入 500ms 后自动保存/);
   assert.match(html, /全站课程与 AI 搜索/);
@@ -72,7 +70,7 @@ test("expanded catalogs expose appended lessons without changing existing course
   assert.match(html, /JSON 与数据交换/);
   assert.match(html, /lang=Python&amp;topic=12#learn/);
   assert.match(html, /lang=Python&amp;topic=7#learn/);
-  const workspace = await (await render()).text();
+  const workspace = await (await render("/home?lang=Python&topic=4#learn")).text();
   assert.match(workspace, /id="mobile-language-select"/);
   assert.match(workspace, /<option[^>]*>TypeScript<\/option>/);
   assert.match(workspace, /<option[^>]*>Go<\/option>/);
@@ -194,21 +192,25 @@ test("keeps editor line numbers, cursor position, and indentation synchronized",
   assert.match(page, /lineNumbersRef\.current\.scrollTop = event\.currentTarget\.scrollTop/);
   assert.match(page, /function handleEditorKeyDown/);
   assert.match(page, /event\.key !== "Tab"/);
-  assert.match(page, /Ln \{cursorPosition\.line\}, Col \{cursorPosition\.column\}/);
+  assert.match(page, /第 \{cursorPosition\.line\} 行，第 \{cursorPosition\.column\} 列/);
+  assert.match(page, /highlightRef\.current\.scrollLeft = event\.currentTarget\.scrollLeft/);
+  assert.match(page, /event\.key === "Tab" && leaveEditorRef\.current/);
 });
 
 test("provides a reversible sandbox focus mode", async () => {
   const [page, css] = await Promise.all([
     readFile(new URL("../app/learning-workspace.tsx", import.meta.url), "utf8"),
-    readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
+    readFile(new URL("../app/studio-lab.css", import.meta.url), "utf8"),
   ]);
 
-  assert.match(page, /const \[focusMode, setFocusMode\] = useState\(false\)/);
+  assert.match(page, /const \[requestedFocusMode, setFocusMode\] = useState\(false\)/);
+  assert.match(page, /const focusMode = active && requestedFocusMode/);
+  assert.match(page, /active=\{activeView === "lab" && !showWelcome\}/);
   assert.match(page, /document\.body\.style\.overflow = "hidden"/);
   assert.match(page, /event\.key === "Escape"/);
   assert.match(page, /aria-pressed=\{focusMode\}/);
-  assert.match(css, /\.sandbox-focus-mode\{position:fixed!important/);
-  assert.match(css, /\.sandbox-focus-mode \.run-history\{display:none\}/);
+  assert.match(css, /\.studio-lab--focus\s*\{\s*position:\s*fixed/);
+  assert.match(css, /\.studio-lab--focus :is\(\.studio-lab-hero,\.studio-lab-problem,\.studio-lab-history\)\s*\{\s*display:\s*none/);
 });
 
 test("imports and downloads source files without an upload endpoint", async () => {
@@ -226,7 +228,7 @@ test("imports and downloads source files without an upload endpoint", async () =
 test("protects source reset with confirmation and a timed undo", async () => {
   const [page, css] = await Promise.all([
     readFile(new URL("../app/learning-workspace.tsx", import.meta.url), "utf8"),
-    readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
+    readFile(new URL("../app/studio-lab.css", import.meta.url), "utf8"),
   ]);
 
   assert.match(page, /useState<"idle" \| "confirm" \| "undo">\("idle"\)/);
@@ -235,8 +237,8 @@ test("protects source reset with confirmation and a timed undo", async () => {
   assert.match(page, /已重置，可在 10 秒内撤销/);
   assert.match(page, /resetAction === "confirm"/);
   assert.match(page, /resetAction === "undo"/);
-  assert.match(css, /\.editor-file-actions button\.reset-confirm/);
-  assert.match(css, /\.editor-file-actions button\.reset-undo/);
+  assert.match(page, /resetAction === "idle" \? "" : " studio-lab-reset-active"/);
+  assert.match(css, /\.studio-lab \.studio-lab-reset-active/);
 });
 
 test("adds a reusable and reduced-motion-safe GSAP hover layer", async () => {
@@ -363,7 +365,7 @@ test("adds macOS graphite code surfaces and isolated Lenis scrolling", async () 
   assert.match(css, /\.terminal-pane>pre\{/);
   assert.match(css, /\.stdin-panel textarea\{/);
   assert.match(css, /\.code-line-numbers\{/);
-  assert.match(page, /className="mac-code-head" aria-hidden="true"/);
+  assert.match(page, /className="studio-lab-gutter" aria-hidden="true"/);
   assert.match(css, /"SFMono-Regular","SF Mono",Menlo,Monaco,Consolas/);
 });
 
@@ -378,7 +380,7 @@ test("removes decorative and redundant UI prompts while preserving status feedba
   assert.doesNotMatch(page, /图谱核心交互保持不变，导出由独立文档层完成/);
   assert.doesNotMatch(page, /Tab 缩进 · Ctrl↵ 运行/);
   assert.doesNotMatch(page, /⌘ K/);
-  assert.match(page, /editor-status-error/);
+  assert.match(page, /className="studio-lab-status" data-tone=\{runStatus\.tone\} role="status"/);
   assert.match(page, /statusDescription/);
   assert.match(page, /aria-live="polite"/);
 });
@@ -442,12 +444,13 @@ test("applies the Blinga coding V2 product design system without replacing featu
 });
 
 test("uses one-based lesson numbers in every public course URL", async () => {
-  const [links, page, catalog, viewer, profile] = await Promise.all([
+  const [links, page, catalog, viewer, profile, reader] = await Promise.all([
     readFile(new URL("../app/course-links.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/learning-workspace.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/courses/[language]/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/code-viewer-dialog.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/profile/profile-client.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/studio-reading.tsx", import.meta.url), "utf8"),
   ]);
 
   assert.match(links, /topicIndex\)\) \+ FIRST_TOPIC_NUMBER/);
@@ -455,8 +458,8 @@ test("uses one-based lesson numbers in every public course URL", async () => {
   assert.match(links, /&topic=\$\{courseTopicNumber\(topicIndex\)\}/);
   assert.match(page, /courseTopicIndex\(\s*requestedTopicNumber/);
   assert.match(page, /canonicalUrl\.searchParams\.set\("topic", canonicalTopicNumber\)/);
-  assert.match(page, /href=\{buildCourseUrl\(lang, index\)\}/);
-  assert.match(catalog, /buildCourseUrl\(course\.queryName, index\)/);
+  assert.match(reader, /href=\{buildCourseUrl\(lang, index, view\)\}/);
+  assert.match(catalog, /buildCourseUrl\(course\.queryName, lessonIndex\)/);
   assert.match(catalog, /buildCourseUrl\(course\.queryName, 0\)/);
   assert.match(viewer, /buildCourseUrl\(record\.language, record\.topicIndex, "lab"\)/);
   assert.match(profile, /buildCourseUrl\(item\.language, item\.topicIndex, "notes"\)/);
@@ -464,14 +467,16 @@ test("uses one-based lesson numbers in every public course URL", async () => {
 });
 
 test("adds an accessible avatar menu and a dedicated personal workspace", async () => {
-  const [page, menu, profile, css] = await Promise.all([
+  const [page, menu, profile, css, nav] = await Promise.all([
     readFile(new URL("../app/learning-workspace.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/account-menu.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/profile/profile-client.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/profile/profile.css", import.meta.url), "utf8"),
+    readFile(new URL("../app/studio-navigation.tsx", import.meta.url), "utf8"),
   ]);
 
-  assert.match(page, /<AccountMenu \/>/);
+  assert.match(page, /<StudioNavigation /);
+  assert.match(nav, /<AccountMenu showNotifications \/>/);
   assert.match(menu, /aria-haspopup="menu"/);
   assert.match(menu, /aria-expanded=\{open\}/);
   assert.match(menu, /href="\/profile"/);
@@ -693,13 +698,14 @@ test("restores rounded corners and omits active-device profile data", async () =
   assert.doesNotMatch(workerProfile, /sessions: sessions\.results/);
 });
 
-test("applies the restrained dark reading hierarchy without touching the desktop pet", async () => {
-  const [layout, page, catalog, css, pet] = await Promise.all([
+test("applies the new reading hierarchy without touching the desktop pet", async () => {
+  const [layout, page, catalog, css, pet, reader] = await Promise.all([
     readLayout(),
     readFile(new URL("../app/learning-workspace.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/courses/[language]/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/refined-dark-ui.css", import.meta.url), "utf8"),
     readFile(new URL("../app/web-pet/web-desktop-pet.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/studio-reading.tsx", import.meta.url), "utf8"),
   ]);
 
   assert.match(layout, /import "\.\/refined-dark-ui\.css"/);
@@ -717,10 +723,10 @@ test("applies the restrained dark reading hierarchy without touching the desktop
   assert.match(css, /\.mac-traffic-lights[\s\S]*?display:\s*none/);
   assert.doesNotMatch(css, /(?:^|\})\s*\*\s*\{[^}]*border\s*:\s*(?:0|none)/s);
   assert.doesNotMatch(css, /web-pet|desktop-pet|pet-stage/);
-  assert.match(page, /className="lesson-card"/);
-  assert.doesNotMatch(page, /className="lesson-card glass"/);
-  assert.match(page, /<b>学习方式<\/b>/);
-  assert.match(page, />进入练习<\/a>/);
+  assert.match(page, /className="studio-reader-main"/);
+  assert.doesNotMatch(page, /className="lesson-card(?: glass)?"/);
+  assert.match(reader, /学习提示/);
+  assert.match(reader, /onClick=\{onPractice\}[\s\S]*?>进入在线实训<\/button>/);
   assert.match(page, /id="ai-assistant-title">AI 助教<\/b>/);
   assert.doesNotMatch(page, /AI 编程助教/);
   assert.match(catalog, />开始第一节<\/a>/);
@@ -735,7 +741,8 @@ test("keeps the account menu compact and exports mind maps as PDF only", async (
 
   assert.match(graph, /function GraphDocumentExport\(\)/);
   assert.match(graph, /function exportPdf\(\)/);
-  assert.match(graph, />⇩ 导出 PDF<\/button>/);
+  assert.match(graph, />导出 PDF<\/button>/);
+  assert.match(graph, /function exportGraph\(\)/);
   assert.doesNotMatch(graph, /application\/msword|\.doc`|value="word"|导出 Word/);
   assert.match(css, /\.account-popover\.glass\s*\{[\s\S]*?width:\s*232px/);
   assert.match(css, /\.account-popover\.glass\s*\{[\s\S]*?background:\s*#07080a/);
@@ -746,10 +753,11 @@ test("keeps the account menu compact and exports mind maps as PDF only", async (
 });
 
 test("removes passive microcopy while preserving functional error feedback", async () => {
-  const [page, catalog, css] = await Promise.all([
+  const [page, catalog, css, reader] = await Promise.all([
     readFile(new URL("../app/learning-workspace.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/courses/[language]/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/refined-dark-ui.css", import.meta.url), "utf8"),
+    readFile(new URL("../app/studio-reading.tsx", import.meta.url), "utf8"),
   ]);
 
   assert.doesNotMatch(page, /lesson-example/);
@@ -757,19 +765,19 @@ test("removes passive microcopy while preserving functional error feedback", asy
   assert.doesNotMatch(page, /progressStatus|学习进度已同步|学习进度自动同步/);
   assert.doesNotMatch(page, /01 准备数据|02 逐个遍历|03 处理结果/);
   assert.doesNotMatch(catalog, /个核心知识点<\/small>/);
-  assert.match(page, /<div className="pane-head code-example-actions"><button/);
-  assert.match(page, /<div className="example-foot"><a href="#lab"[\s\S]*?>进入练习<\/a><\/div>/);
+  assert.match(reader, /className="studio-reader-copy"[\s\S]*?copyExample\(\)/);
+  assert.match(reader, /onClick=\{onPractice\}[\s\S]*?>进入在线实训<\/button>/);
   assert.doesNotMatch(page, /仅保存到你的账号|输入后自动保存|停止输入 500ms 后自动保存/);
   assert.doesNotMatch(page, /实时通道|监听中|已同步编辑器/);
   assert.doesNotMatch(page, /className="lesson-notes-status"/);
-  assert.match(page, /editor-status-error/);
+  assert.match(page, /className="studio-lab-status" data-tone=\{runStatus\.tone\} role="status"/);
   assert.match(page, /lesson-notes-error/);
   assert.match(css, /\.pane-head\.code-example-actions\s*\{[\s\S]*?justify-content:\s*flex-end/);
   assert.doesNotMatch(css, /web-pet|desktop-pet|pet-stage/);
 });
 
 test("adds a persistent light and dark theme without recoloring code tools", async () => {
-  const [layout, toggle, themeCss, page, coursePage, profile, forum, login, register] = await Promise.all([
+  const [layout, toggle, themeCss, page, coursePage, profile, forum, login, register, nav] = await Promise.all([
     readLayout(),
     readFile(new URL("../app/theme-toggle.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/theme.css", import.meta.url), "utf8"),
@@ -779,6 +787,7 @@ test("adds a persistent light and dark theme without recoloring code tools", asy
     readFile(new URL("../app/forum/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/login/login-client.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/register/register-client.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/studio-navigation.tsx", import.meta.url), "utf8"),
   ]);
 
   assert.match(layout, /import "\.\/theme\.css"/);
@@ -800,7 +809,8 @@ test("adds a persistent light and dark theme without recoloring code tools", asy
   assert.match(themeCss, /html\[data-theme="light"\] :is\(\.search-dialog-head button,\.course-search-results>div>button\)/);
   assert.match(themeCss, /Code, terminal and source-viewer surfaces deliberately remain dark/);
   assert.match(themeCss, /:is\(\.code-example,\.sandbox,\.run-history,\.code-viewer-dialog/);
-  for (const source of [page, coursePage, profile, forum, login, register]) {
+  assert.match(page, /<StudioNavigation /);
+  for (const source of [nav, coursePage, profile, forum, login, register]) {
     assert.match(source, /<ThemeToggle/);
   }
 });

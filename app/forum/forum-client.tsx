@@ -245,8 +245,12 @@ export default function ForumClient() {
   }
   return (
     <div className="forum-content">
-      <header className="forum-heading">
-        <h1>用户论坛</h1>
+      <header className="forum-heading studio-forum-hero">
+        <div>
+          <span className="studio-section-chip">交流与反馈</span>
+          <h1>用户论坛</h1>
+          <p>一起解决编程问题，也把你的建议留给 BlingaCoding。</p>
+        </div>
         <div className="forum-heading-meta">
           {!loading && <span>{countText}</span>}
           <ForumNotifications authenticated={viewer.authenticated} />

@@ -116,15 +116,17 @@ test("all JavaScript examples execute with their documented output", async () =>
 });
 
 test("catalog, workspace, search and judge consume the unified source", async () => {
-  const [workspace, catalog, worker, notices] = await Promise.all([
+  const [workspace, catalog, worker, notices, reader] = await Promise.all([
     readFile(new URL("../app/learning-workspace.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/courses/[language]/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../worker/index.ts", import.meta.url), "utf8"),
     readFile(new URL("../THIRD_PARTY_NOTICES.md", import.meta.url), "utf8"),
+    readFile(new URL("../app/studio-reading.tsx", import.meta.url), "utf8"),
   ]);
   assert.match(workspace, /from "\.\.\/data\/course-content"/);
   assert.match(workspace, /\.\.\.course\.objectives/);
-  assert.match(workspace, /className="lesson-sources"/);
+  assert.match(reader, /id="lesson-sources"/);
+  assert.match(reader, /sourceById/);
   assert.match(catalog, /courseDefinitions/);
   assert.match(worker, /lessonJudgeCases/);
   assert.match(notices, /Mozilla Contributors/);

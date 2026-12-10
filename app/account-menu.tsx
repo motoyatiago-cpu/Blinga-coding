@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import ForumNotifications from "./forum/forum-notifications";
+import "./forum/forum.css";
 
 type Provider = "microsoft" | "qq" | "wechat-open" | "wechat-oa";
 
@@ -73,7 +75,7 @@ function activateTransitionAccount(): Promise<SessionPayload> {
   return transitionActivationPromise;
 }
 
-export default function AccountMenu() {
+export default function AccountMenu({ showNotifications = false }: { showNotifications?: boolean } = {}) {
   const [open, setOpen] = useState(false);
   const [session, setSession] = useState<SessionPayload | null>(null);
   const [avatarBusy, setAvatarBusy] = useState(false);
@@ -203,7 +205,8 @@ export default function AccountMenu() {
     : null;
   const showAccountActions = session === null || session.authenticated || Boolean(session.transition?.active);
 
-  return (
+  return (<>
+    {showNotifications && <ForumNotifications authenticated={session?.authenticated === true} compact />}
     <div className="account-menu" ref={rootRef}>
       <button
         className="avatar account-avatar hover-bounce"
@@ -278,6 +281,7 @@ export default function AccountMenu() {
         ) : (
           <section className="account-provider-list" aria-label="可用登录方式">
             <a href="/login" role="menuitem"><span>邮箱和密码</span><i>→</i></a>
+            <a href="/?view=account" role="menuitem"><span>互动登录页</span><i>→</i></a>
             {configured.map(([provider]) => (
               <a
                 key={provider}
@@ -291,5 +295,5 @@ export default function AccountMenu() {
         )}
       </div>
     </div>
-  );
+  </>);
 }

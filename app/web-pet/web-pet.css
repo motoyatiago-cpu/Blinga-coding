@@ -30,18 +30,18 @@
   isolation:isolate;
 }
 
-html[data-theme="light"] .web-pet-root{
-  --web-pet-surface:#ffffff;
-  --web-pet-surface-strong:#ffffff;
-  --web-pet-surface-hover:#eef1f6;
-  --web-pet-control:#eef1f6;
-  --web-pet-text:#182131;
-  --web-pet-muted:#526071;
-  --web-pet-subtle:#667085;
-  --web-pet-line:rgba(24,33,49,.12);
-  --web-pet-accent:#4652c5;
-  --web-pet-accent-soft:rgba(89,101,216,.12);
-  --web-pet-shadow:0 18px 46px rgba(34,45,67,.16);
+html[data-theme] .web-pet-root{
+  --web-pet-surface:var(--studio-panel);
+  --web-pet-surface-strong:var(--studio-panel);
+  --web-pet-surface-hover:var(--cozy-sky);
+  --web-pet-control:var(--ui-control);
+  --web-pet-text:var(--text);
+  --web-pet-muted:var(--muted);
+  --web-pet-subtle:var(--muted);
+  --web-pet-line:var(--line);
+  --web-pet-accent:var(--purple);
+  --web-pet-accent-soft:var(--cozy-lilac);
+  --web-pet-shadow:var(--studio-shadow);
 }
 
 .web-pet-root.is-dragging{
@@ -356,6 +356,11 @@ html[data-theme="light"] .web-pet-root{
   border-color:var(--web-pet-accent);
   background:var(--web-pet-surface-hover);
   outline:none;
+}
+
+.web-pet-root :is(.web-pet-menu-item,.web-pet-feeling-panel header button,.web-pet-feeling-options a):focus-visible{
+  outline:2px solid var(--web-pet-accent);
+  outline-offset:2px;
 }
 
 .web-pet-idle-motion{

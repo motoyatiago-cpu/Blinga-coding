@@ -5,6 +5,7 @@ import "lenis/dist/lenis.css";
 import "./refined-dark-ui.css";
 import "./theme.css";
 import "./pastel-ui.css";
+import "./studio.css";
 import SiteEffects from "./site-effects";
 
 const geistSans = Geist({

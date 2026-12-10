@@ -1,7 +1,6 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import Image from "next/image";
 import {
   memo,
   useCallback,
@@ -10,10 +9,23 @@ import {
   useRef,
   useState,
 } from "react";
-import AccountMenu from "./account-menu";
 import AiAssistantIcon from "./ai-assistant-icons";
 import AiMarkdown from "./ai-markdown";
-import ThemeToggle from "./theme-toggle";
+import {
+  LabCodeHighlight,
+  LabEvaluation,
+  LabGuide,
+  LabHero,
+  LabIcon,
+  LabProblem,
+  labExecutionLabel,
+  labRunOutput,
+  type LabExecution,
+  type StudioRunResult,
+} from "./studio-lab";
+import StudioHome, { type StudioCompletionState } from "./studio-home";
+import StudioNavigation from "./studio-navigation";
+import { DeepLesson, StudioChapterRail, StudioLearningAside, StudioLessonHeader } from "./studio-reading";
 import { OPEN_AI_ASSISTANT_EVENT } from "./ai-assistant-events";
 import CodeViewerDialog, {
   consumeCodeImport,
@@ -25,9 +37,8 @@ import { useDraggableAiPanel } from "./use-draggable-ai-panel";
 import {
   curriculum,
   lessons,
-  sourceById,
   normalizeCourseTopics,
-  type Course,
+  type CourseLesson,
   type Lang,
 } from "../data/course-content";
 import { isCourseLanguage, languageOrder, languageSettings } from "../data/languages";
@@ -80,7 +91,6 @@ function workspaceViewFromHash(hash: string): WorkspaceView {
   return workspaceViews.some((view) => view.id === requestedView) ? requestedView : "learn";
 }
 
-const languageSlugs = Object.fromEntries(languageOrder.map((language) => [language, languageSettings[language].slug])) as Record<Lang, string>;
 
 const sourceFileExtensions: Record<Lang, string[]> = Object.fromEntries(languageOrder.map((language) => [language, languageSettings[language].extensions])) as Record<Lang, string[]>;
 
@@ -159,29 +169,6 @@ type InspectionResult = {
   characters: number;
   issues: string[];
   suggestions: string[];
-};
-
-type RunResult = {
-  status: { id: number; description: string };
-  stdout: string;
-  stderr: string;
-  compileOutput: string;
-  message: string;
-  time: string | null;
-  memory: number | null;
-  exitCode: number | null;
-  completionSaved?: boolean;
-  runRecorded?: boolean;
-  judge?: {
-    passed: number;
-    total: number;
-    tests: Array<{
-      name: string;
-      passed: boolean;
-      expected?: string;
-      actual?: string;
-    }>;
-  };
 };
 
 type RunHistoryItem = {
@@ -287,7 +274,7 @@ function formatInspection(result: InspectionResult): string {
   return `${status}\n  ${result.lines} 行 · ${result.characters} 个字符${issueText}${suggestionText}`;
 }
 
-function formatRunResult(result: RunResult): string {
+function formatRunResult(result: StudioRunResult): string {
   const succeeded = result.status.id === 3;
   const timeText = result.time ? ` · ${result.time}s` : "";
   const memoryText = result.memory ? ` · ${Math.round(result.memory / 1024)} MB` : "";
@@ -342,25 +329,33 @@ function Sandbox({
   topicIndex,
   onContextChange,
   onLessonCompleted,
+  onBack,
+  completedCount,
+  active = true,
 }: {
   lang: Lang;
   setLang: (lang: Lang) => void;
-  lesson: Course;
+  lesson: CourseLesson;
   topicIndex: number;
   onContextChange: (context: SandboxContext) => void;
   onLessonCompleted: (language: Lang, topicIndex: number) => void;
+  onBack?: () => void;
+  completedCount?: number;
+  active?: boolean;
 }) {
   const [code, setCode] = useState(lesson.code);
   const [stdin, setStdin] = useState("");
   const [output, setOutput] = useState("终端已连接 · 等待输入");
   const [runningMode, setRunningMode] = useState<"run" | "judge" | null>(null);
+  const [lastExecution, setLastExecution] = useState<LabExecution | null>(null);
   const [draftReadyKey, setDraftReadyKey] = useState("");
   const [draftStatus, setDraftStatus] = useState("正在读取草稿…");
   const [runHistory, setRunHistory] = useState<RunHistoryItem[]>([]);
   const [codeViewerRequest, setCodeViewerRequest] = useState<CodeRecordRequest | null>(null);
   const [historyLoading, setHistoryLoading] = useState(true);
   const [cursorPosition, setCursorPosition] = useState({ line: 1, column: 1 });
-  const [focusMode, setFocusMode] = useState(false);
+  const [requestedFocusMode, setFocusMode] = useState(false);
+  const focusMode = active && requestedFocusMode;
   const [sourceFileName, setSourceFileName] = useState(defaultSourceFileName(lang));
   const [resetAction, setResetAction] = useState<"idle" | "confirm" | "undo">("idle");
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -377,6 +372,8 @@ function Sandbox({
   const outputRef = useRef(output);
   const editorRef = useRef<HTMLTextAreaElement>(null);
   const lineNumbersRef = useRef<HTMLPreElement>(null);
+  const highlightRef = useRef<HTMLDivElement>(null);
+  const leaveEditorRef = useRef(false);
   const sourceFileInputRef = useRef<HTMLInputElement>(null);
   const draftKey = `${lang}:${topicIndex}`;
   const lineNumbers = useMemo(
@@ -446,6 +443,7 @@ function Sandbox({
     runAbortRef.current?.abort();
     runAbortRef.current = null;
     setRunningMode(null);
+    setLastExecution(null);
     draftSaveRevisionRef.current += 1;
     if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
     draftEditRevisionRef.current = editRevisionAtLoad;
@@ -568,9 +566,10 @@ function Sandbox({
       if (event.key === "Escape") setFocusMode(false);
     };
     window.addEventListener("keydown", exitOnEscape);
-    window.requestAnimationFrame(() => editorRef.current?.focus());
+    const focusFrame = window.requestAnimationFrame(() => editorRef.current?.focus());
 
     return () => {
+      window.cancelAnimationFrame(focusFrame);
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", exitOnEscape);
     };
@@ -738,6 +737,10 @@ function Sandbox({
     if (lineNumbersRef.current) {
       lineNumbersRef.current.scrollTop = event.currentTarget.scrollTop;
     }
+    if (highlightRef.current) {
+      highlightRef.current.scrollTop = event.currentTarget.scrollTop;
+      highlightRef.current.scrollLeft = event.currentTarget.scrollLeft;
+    }
   }
 
   function stopRun() {
@@ -746,6 +749,7 @@ function Sandbox({
     activeController.abort();
     runAbortRef.current = null;
     setRunningMode(null);
+    setLastExecution({ kind: "stopped" });
     updateOutput("■ 已手动停止本次运行\n\n代码与标准输入均已保留，可以修改后重新运行。");
   }
 
@@ -760,6 +764,15 @@ function Sandbox({
   }
 
   function handleEditorKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === "Escape") {
+      leaveEditorRef.current = true;
+      return;
+    }
+    if (event.key === "Tab" && leaveEditorRef.current) {
+      leaveEditorRef.current = false;
+      return;
+    }
+    leaveEditorRef.current = false;
     if (event.key !== "Tab") {
       handleRunShortcut(event);
       return;
@@ -821,9 +834,10 @@ function Sandbox({
           topicIndex,
         }),
       });
-      const result = await response.json() as RunResult & { error?: string };
+      const result = await response.json() as StudioRunResult & { error?: string };
       if (controller.signal.aborted || runAbortRef.current !== controller) return;
       if (!response.ok) throw new Error(result.error || "代码执行失败");
+      setLastExecution({ kind: "result", result, code, stdin, mode });
       updateOutput(formatRunResult(result));
       if (
         result.completionSaved
@@ -836,7 +850,9 @@ function Sandbox({
     } catch (error) {
       if (controller.signal.aborted || runAbortRef.current !== controller) return;
       if (error instanceof DOMException && error.name === "AbortError") return;
-      updateOutput(`✕ 运行失败\n\n${error instanceof Error ? error.message : "代码执行服务暂时不可用"}`);
+      const message = error instanceof Error ? error.message : "代码执行服务暂时不可用";
+      setLastExecution({ kind: "error", message });
+      updateOutput(`✕ 运行失败\n\n${message}`);
     } finally {
       if (runAbortRef.current === controller) {
         runAbortRef.current = null;
@@ -845,142 +861,128 @@ function Sandbox({
     }
   }
 
+  const runStatus = labExecutionLabel(lastExecution, runningMode);
+  const staleResult = lastExecution?.kind === "result" && (lastExecution.code !== code || (lastExecution.mode === "run" && lastExecution.stdin !== stdin));
+  const terminalOutput = runningMode ? runningMode === "judge" ? "正在执行自动判题…" : "正在隔离环境中编译并运行…"
+    : lastExecution?.kind === "result" ? labRunOutput(lastExecution.result)
+    : lastExecution?.kind === "error" ? lastExecution.message
+    : lastExecution?.kind === "stopped" ? "已手动停止本次运行。代码与标准输入均已保留。"
+    : "运行代码或提交判题后，结果会显示在这里。";
+
   return (
-    <section className={`feature-section ${focusMode ? "sandbox-focus-mode" : ""}`} id="lab" aria-labelledby="workspace-tab-lab">
-      <div className="section-heading">
-        <div><h2>在线实训沙盒</h2></div>
-        <div className="sandbox-heading-actions">
-          <select value={lang} onChange={(event) => setLang(event.target.value as Lang)}>{(Object.keys(lessons) as Lang[]).map((key) => <option key={key}>{key}</option>)}</select>
-          <button
-            className="focus-mode-toggle"
-            onClick={() => setFocusMode((current) => !current)}
-            aria-pressed={focusMode}
-            aria-label={focusMode ? "退出实训专注模式" : "进入实训专注模式"}
-          >
-            {focusMode ? "↙ 退出专注" : "⛶ 专注模式"}
-          </button>
-        </div>
-      </div>
-      <div className="sandbox glass">
-        <div className="editor-pane">
-          <div className="pane-head">
-            <span><i /> {sourceFileName}</span>
-            <div className="editor-file-actions">
-              <input
-                ref={sourceFileInputRef}
-                type="file"
-                accept={sourceFileExtensions[lang].join(",")}
-                onChange={importSourceFile}
-                tabIndex={-1}
-                aria-hidden="true"
+    <section className={"studio-lab" + (focusMode ? " studio-lab--focus" : "")} id="lab" aria-labelledby={focusMode ? "studio-lab-editor-heading" : "studio-lab-title"}>
+      <LabHero lang={lang} lesson={lesson} completedCount={completedCount} />
+      <div className="studio-lab-grid">
+        <LabProblem lang={lang} lesson={lesson} topicIndex={topicIndex} onBack={onBack} />
+        <section className="studio-lab-card studio-lab-editor" aria-labelledby="studio-lab-editor-heading">
+          <header className="studio-lab-editor-head">
+            <h2 id="studio-lab-editor-heading"><span className="studio-lab-heading-icon"><LabIcon name="terminal" /></span>代码编辑器</h2>
+            <div className="studio-lab-editor-tools">
+              <select aria-label="选择编程语言" value={lang} onChange={(event) => setLang(event.target.value as Lang)}>
+                {languageOrder.map((language) => <option key={language} value={language}>{language}</option>)}
+              </select>
+              <button type="button" className={"studio-lab-button" + (resetAction === "idle" ? "" : " studio-lab-reset-active")} onClick={resetCode}>
+                <LabIcon name="reset" />{resetAction === "confirm" ? "确认重置" : resetAction === "undo" ? "撤销重置" : "重置代码"}
+              </button>
+              <button type="button" className="studio-lab-button" onClick={() => setFocusMode((current) => !current)} aria-pressed={focusMode}
+                aria-label={focusMode ? "退出实训专注模式" : "进入实训专注模式"} title={focusMode ? "退出专注 (Esc)" : "专注模式"}>
+                <LabIcon name={focusMode ? "shrink" : "expand"} />
+              </button>
+            </div>
+          </header>
+          <div className="studio-lab-editor-meta">
+            <b title={sourceFileName}>{sourceFileName}</b>
+            <div className="studio-lab-editor-tools">
+              <input ref={sourceFileInputRef} type="file" accept={sourceFileExtensions[lang].join(",")} onChange={importSourceFile} hidden />
+              <button type="button" className="studio-lab-button" onClick={() => sourceFileInputRef.current?.click()}><LabIcon name="upload" /> 导入</button>
+              <button type="button" className="studio-lab-button" onClick={downloadSourceFile}><LabIcon name="download" /> 下载</button>
+            </div>
+          </div>
+          <div className="studio-lab-code">
+            <pre ref={lineNumbersRef} className="studio-lab-gutter" aria-hidden="true">{lineNumbers}{"\n"}</pre>
+            <div className="studio-lab-code-field">
+              <LabCodeHighlight code={code} lang={lang} viewportRef={highlightRef} />
+              <textarea
+                ref={editorRef}
+                spellCheck={false}
+                autoCapitalize="off"
+                autoCorrect="off"
+                wrap="off"
+                value={code}
+                onChange={handleCodeInput}
+                onKeyDown={handleEditorKeyDown}
+                onScroll={syncEditorScroll}
+                onSelect={(event) => updateCursorPosition(event.currentTarget)}
+                onBlur={() => { leaveEditorRef.current = false; }}
+                aria-label="代码编辑器"
+                aria-keyshortcuts="Tab Shift+Tab Control+Enter Meta+Enter Control+Shift+Enter Meta+Shift+Enter"
+                aria-describedby="studio-lab-editor-help"
               />
-              <button onClick={() => sourceFileInputRef.current?.click()}>⇧ 导入</button>
-              <button onClick={downloadSourceFile}>⇩ 下载</button>
-              <button
-                className={resetAction === "confirm" ? "reset-confirm" : resetAction === "undo" ? "reset-undo" : ""}
-                onClick={resetCode}
-              >
-                {resetAction === "confirm" ? "! 确认重置" : resetAction === "undo" ? "↶ 撤销" : "↺ 重置"}
-              </button>
             </div>
           </div>
-          <div className="code-editor-body">
-            <pre ref={lineNumbersRef} className="code-line-numbers" aria-hidden="true">{lineNumbers}</pre>
-            <textarea
-              ref={editorRef}
-              spellCheck={false}
-              value={code}
-              onChange={handleCodeInput}
-              onKeyDown={handleEditorKeyDown}
-              onScroll={syncEditorScroll}
-              onSelect={(event) => updateCursorPosition(event.currentTarget)}
-              aria-label="代码编辑器"
-              aria-keyshortcuts="Tab Shift+Tab Control+Enter Meta+Enter Control+Shift+Enter Meta+Shift+Enter"
-            />
+          <div id="studio-lab-editor-help" className="studio-lab-editor-meta">
+            <span>UTF-8 · 第 {cursorPosition.line} 行，第 {cursorPosition.column} 列</span><span>{code.split("\n").length} 行 · Esc 后按 Tab 离开</span>
           </div>
-          <div className="editor-foot">
-            <span>UTF-8 · Ln {cursorPosition.line}, Col {cursorPosition.column} · {code.split("\n").length} 行</span>
-            {/(失败|错误|暂未|不可用)/.test(draftStatus) && <span className="editor-status-error" role="status">{draftStatus}</span>}
-            <div className="editor-actions">
-              <button className="stop-run" onClick={stopRun} disabled={runningMode === null}>
-                ■ 停止
-              </button>
-              <button className="judge-submit" onClick={() => runCode("judge")} disabled={runningMode !== null} title="Ctrl/Cmd + Shift + Enter">
-                {runningMode === "judge" ? "判题中…" : "✓ 提交判题"}
-              </button>
-              <button className="run" onClick={() => runCode("run")} disabled={runningMode !== null} title="Ctrl/Cmd + Enter">
-                {runningMode === "run" ? "运行中…" : "▶ 运行代码"}
-              </button>
-            </div>
-          </div>
-        </div>
-        <div className="terminal-pane">
-          <div className="pane-head"><span>TERMINAL / OUTPUT</span><button onClick={() => updateOutput("")}>清空</button></div>
-          <div className="stdin-panel">
-            <div><span>STDIN</span><button onClick={() => updateStdin("")} disabled={!stdin}>清空</button></div>
-            <textarea
-              value={stdin}
-              onChange={(event) => updateStdin(event.target.value)}
-              onKeyDown={handleRunShortcut}
-              placeholder={"每行输入一个值，例如：\nLin\n92"}
-              aria-label="程序标准输入"
-              spellCheck={false}
-              maxLength={2000}
-            />
-          </div>
-          <pre>{output}</pre>
-        </div>
+          <p className="studio-lab-draft" role="status">{draftStatus}</p>
+          <footer className="studio-lab-actions">
+            <button type="button" className="studio-lab-button studio-lab-run" onClick={() => runCode("run")} disabled={runningMode !== null} title="Ctrl/Cmd + Enter">
+              <LabIcon name="play" /> {runningMode === "run" ? "运行中…" : "运行代码"}
+            </button>
+            <button type="button" className="studio-lab-button studio-lab-judge" onClick={() => runCode("judge")} disabled={runningMode !== null} title="Ctrl/Cmd + Shift + Enter">
+              <LabIcon name="upload" /> {runningMode === "judge" ? "判题中…" : "提交答案"}
+            </button>
+            {runningMode && <button type="button" className="studio-lab-button" onClick={stopRun}><LabIcon name="stop" /> 停止</button>}
+            <a className="studio-lab-button" href="/forum"><LabIcon name="forum" /> 讨论交流</a>
+          </footer>
+        </section>
+        <aside className="studio-lab-results" aria-label="运行、判题与学习提示">
+          <section className="studio-lab-card studio-lab-result-card" aria-labelledby="studio-lab-output">
+            <header className="studio-lab-result-head">
+              <h2 id="studio-lab-output"><span className="studio-lab-heading-icon studio-lab-green"><LabIcon name="play" /></span>运行结果</h2>
+              <span className="studio-lab-status" data-tone={runStatus.tone} role="status">{runStatus.label}</span>
+              <button type="button" className="studio-lab-button" onClick={() => { updateOutput(""); setLastExecution(null); }} disabled={!output && !lastExecution}>清空</button>
+            </header>
+            {staleResult && !runningMode && <p className="studio-lab-stale">代码或输入已修改，以下是上次执行结果。</p>}
+            <pre className="studio-lab-output" aria-label="程序输出" tabIndex={0}>{terminalOutput}</pre>
+            <details className="studio-lab-details studio-lab-stdin">
+              <summary>程序标准输入{stdin && " · 已填写"}</summary>
+              <label htmlFor="studio-lab-input">普通运行时可逐行提供输入；判题使用课程用例。</label>
+              <textarea id="studio-lab-input" value={stdin}
+                onChange={(event) => updateStdin(event.target.value)}
+                onKeyDown={handleRunShortcut}
+                placeholder={"每行输入一个值，例如：\nLin\n92"}
+                aria-label="程序标准输入" spellCheck={false} maxLength={2000} />
+              <button type="button" className="studio-lab-button" onClick={() => updateStdin("")} disabled={!stdin}>清空标准输入</button>
+            </details>
+            {!lastExecution && !runningMode && output && <details className="studio-lab-details">
+              <summary>实时语法检查</summary><pre>{output}</pre>
+            </details>}
+            {lastExecution?.kind === "result" && !runningMode && <details className="studio-lab-details">
+              <summary>查看执行详情</summary><pre>{formatRunResult(lastExecution.result)}</pre>
+            </details>}
+          </section>
+          <LabEvaluation execution={lastExecution} running={runningMode !== null} example={lesson.output} stale={staleResult} />
+          <LabGuide lesson={lesson} />
+        </aside>
       </div>
-      <section className="run-history glass" aria-label="当前知识点运行历史">
-        <div className="run-history-head">
-          <div><b>最近运行记录</b></div>
-        </div>
-        {historyLoading ? (
-          <div className="run-history-empty">正在读取运行记录…</div>
-        ) : runHistory.length ? (
-          <div className="run-history-list">
-            {runHistory.map((item) => {
-              const accepted = item.statusId === 3;
-              return (
-                <article
-                  className={`${accepted ? "accepted" : "failed"} code-record-trigger`}
-                  key={item.id}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`查看第 ${item.id} 条运行代码`}
-                  onClick={() => setCodeViewerRequest({
-                    kind: "run",
-                    id: item.id,
-                    language: lang,
-                    topicIndex,
-                  })}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" || event.key === " ") {
-                      event.preventDefault();
-                      setCodeViewerRequest({ kind: "run", id: item.id, language: lang, topicIndex });
-                    }
-                  }}
-                >
-                  <i>{accepted ? "✓" : "!"}</i>
-                  <div>
-                    <b>{item.mode === "judge" ? "自动判题" : "普通运行"}</b>
-                    <span>{item.statusDescription}</span>
-                  </div>
-                  <div className="run-history-metrics">
-                    {item.mode === "judge" && item.totalTests != null && <span>{item.passedTests}/{item.totalTests} 通过</span>}
-                    {item.durationMs != null && <span>{item.durationMs} ms</span>}
-                    {item.memoryKb != null && <span>{Math.max(1, Math.round(item.memoryKb / 1024))} MB</span>}
-                  </div>
-                  <time>{formatRunHistoryTime(item.createdAt)}</time>
-                  <span className="code-record-availability">{item.codeAvailable ? "查看源码" : "旧记录无源码"}</span>
-                </article>
-              );
-            })}
+      <details className="studio-lab-card studio-lab-history" aria-label="当前知识点运行历史">
+        <summary>最近运行记录{runHistory.length > 0 ? " · " + runHistory.length + " 条" : ""}</summary>
+        {historyLoading ? <p>正在读取运行记录…</p> : runHistory.length > 0 ? (
+          <div className="studio-lab-history-list">
+            {runHistory.map((item) => <button type="button" className="studio-lab-button studio-lab-history-row" key={item.id}
+              aria-label={`查看第 ${item.id} 条运行代码`}
+              onClick={() => setCodeViewerRequest({ kind: "run", id: item.id, language: lang, topicIndex })}>
+              <span className="studio-lab-status" data-tone={item.statusId === 3 ? "ok" : "error"}>{item.statusDescription}</span>
+              <b>{item.mode === "judge" ? "自动判题" : "普通运行"}</b>
+              {item.mode === "judge" && item.totalTests != null && <span>{item.passedTests}/{item.totalTests} 通过</span>}
+              {item.durationMs != null && <span>{item.durationMs} ms</span>}
+              {item.memoryKb != null && <span>{Math.max(1, Math.round(item.memoryKb / 1024))} MB</span>}
+              <span>{item.codeAvailable ? "查看源码" : "旧记录无源码"}</span>
+              <time dateTime={item.createdAt}>{formatRunHistoryTime(item.createdAt)}</time>
+            </button>)}
           </div>
-        ) : (
-          <div className="run-history-empty">还没有运行记录，完成一次运行后会显示在这里。</div>
-        )}
-      </section>
+        ) : <p>还没有运行记录，完成一次运行后会显示在这里。</p>}
+      </details>
       <CodeViewerDialog request={codeViewerRequest} onClose={() => setCodeViewerRequest(null)} />
     </section>
   );
@@ -1001,88 +1003,6 @@ const DynamicKnowledgeGraph = dynamic<KnowledgeGraphProps>(
   () => import("./knowledge-graph"),
   { ssr: false, loading: KnowledgeGraphLoading },
 );
-
-function DeepLesson({ lang, topicIndex }: { lang: Lang; topicIndex: number }) {
-  const guide = curriculum[lang].guides[topicIndex];
-  const lesson = curriculum[lang].lessons[topicIndex];
-  return (
-    <section className="deep-lesson" aria-labelledby="deep-lesson-title">
-      <nav className="lesson-section-nav" aria-label="本节目录">
-        <a href="#lesson-goals">学习目标</a>
-        <a href="#lesson-concepts">核心概念</a>
-        <a href="#course-example">代码示例</a>
-        <a href="#lesson-errors">错误与调试</a>
-        <a href="#lesson-exercises">分级练习</a>
-        <a href="#lesson-sources">来源</a>
-      </nav>
-      <div className="lesson-foundation" id="lesson-goals">
-        <section>
-          <h2>学习目标</h2>
-          <ul>{lesson.objectives.map((item) => <li key={item}>{item}</li>)}</ul>
-        </section>
-        <section>
-          <h2>前置知识</h2>
-          <ul>{lesson.prerequisites.map((item) => <li key={item}>{item}</li>)}</ul>
-        </section>
-      </div>
-      <div className="deep-intro">
-        <h2 id="deep-lesson-title">从执行模型理解，而不是只记住语法</h2>
-        <p>{lesson.mentalModel}</p>
-      </div>
-      <div className="concept-flow" id="lesson-concepts" aria-label="知识点执行流程">
-        {guide.principles.map((item, index) => <article key={item.title}>
-          <div><b>0{index + 1}</b></div>
-          <h3>{item.title}</h3><p>{item.text}</p>
-        </article>)}
-      </div>
-      <div className="deep-example glass" id="course-example">
-        <div className="mac-code-head" aria-hidden="true"><span>code walkthrough</span></div>
-        <div className="example-explain">
-          <h3>{guide.syntaxTitle}</h3>
-          <p>{guide.syntaxNote}</p>
-          <ol>{lesson.steps.map((item) => <li key={item}>{item}</li>)}</ol>
-        </div>
-        <pre><code>{guide.syntaxCode}</code></pre>
-        <div className="expected-output">
-          <span>预期运行结果</span>
-          <pre><code>{lesson.output}</code></pre>
-        </div>
-      </div>
-      <div className="pitfall-section" id="lesson-errors">
-        <div><h3>三个高频错误与修复方法</h3></div>
-        <div className="pitfall-grid">{guide.pitfalls.map((item) => <article key={item.title}>
-          <h4>{item.title}</h4><p className="wrong">× {item.wrong}</p><p className="right">✓ {item.right}</p>
-        </article>)}</div>
-        <aside className="debugging-guide" aria-label="调试方法">
-          <h3>调试方法</h3>
-          <ol>{lesson.debugging.map((item) => <li key={item}>{item}</li>)}</ol>
-        </aside>
-      </div>
-      <section className="lesson-exercises" id="lesson-exercises" aria-labelledby="lesson-exercises-title">
-        <div><h3 id="lesson-exercises-title">分级练习</h3><p>从复现行为开始，再处理边界和接口设计。</p></div>
-        <div className="exercise-grid">{lesson.exercises.map((exercise) => <article key={exercise.level}>
-          <span>{exercise.level}</span><h4>{exercise.title}</h4><p>{exercise.prompt}</p><small>验收：{exercise.verification}</small>
-        </article>)}</div>
-      </section>
-      <section className="lesson-summary" aria-labelledby="lesson-summary-title">
-        <h3 id="lesson-summary-title">本节总结</h3>
-        <ul>{lesson.summaryPoints.map((item) => <li key={item}>{item}</li>)}</ul>
-      </section>
-      <details className="lesson-sources" id="lesson-sources">
-        <summary>来源与许可证</summary>
-        <div>
-          <p>本节正文、示例和练习为 Blinga Coding 原创内容，采用 {lesson.contentLicense}。第三方页面仅用于事实核对或延伸阅读。</p>
-          <ul>{lesson.sourceRefs.map((sourceId) => {
-            const source = sourceById(sourceId);
-            if (!source) return null;
-            return <li key={source.id}><a href={source.sourceUrl} target="_blank" rel="noreferrer">{source.sourceName}</a><span>{source.license} · {source.usageType}</span></li>;
-          })}</ul>
-          <p>复核版本：{lesson.reviewedLanguageVersion} · 最后复核：{lesson.lastReviewedAt} · <a href="/content-sources">查看完整来源说明</a></p>
-        </div>
-      </details>
-    </section>
-  );
-}
 
 function LessonNotes({
   lang,
@@ -1185,14 +1105,18 @@ function LessonNotes({
   );
 }
 
-export default function Home({ initialWelcome = false }: { initialWelcome?: boolean }) {
+export default function Home({ initialWelcome = false, initialLanguage = "Python", initialTopic = null }: { initialWelcome?: boolean; initialLanguage?: Lang; initialTopic?: string | null }) {
   const [showWelcome, setShowWelcome] = useState(initialWelcome);
-  const [lang, setLang] = useState<Lang>("Python");
-  const [topicByLang, setTopicByLang] = useState<Record<Lang, number>>(() => normalizeCourseTopics({ Python: 3 }));
+  const [lang, setLang] = useState<Lang>(initialLanguage);
+  const [topicByLang, setTopicByLang] = useState<Record<Lang, number>>(() =>
+    normalizeCourseTopics({ Python: 3, [initialLanguage]: courseTopicIndex(initialTopic, lessons[initialLanguage].topics.length) ?? (initialLanguage === "Python" ? 3 : 0) }));
   const [activeView, setActiveView] = useState<WorkspaceView>("learn");
   const [openedViews, setOpenedViews] = useState<WorkspaceView[]>(["learn"]);
   const [progressReady, setProgressReady] = useState(false);
   const [completedTopics, setCompletedTopics] = useState<Record<string, number[]>>({});
+  const [completionFeed, setCompletionFeed] = useState<LessonCompletion[]>([]);
+  const [completionState, setCompletionState] = useState<StudioCompletionState>("loading");
+  const [completionRevision, setCompletionRevision] = useState(0);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResult, setSearchResult] = useState<AiResponse | null>(null);
@@ -1241,6 +1165,7 @@ export default function Home({ initialWelcome = false }: { initialWelcome?: bool
         [language]: [...existing, topicIndex].sort((left, right) => left - right),
       };
     });
+    setCompletionRevision((revision) => revision + 1);
   }, []);
   const selectedTopicIndex = topicByLang[lang];
   const baseLesson = lessons[lang];
@@ -1271,10 +1196,8 @@ export default function Home({ initialWelcome = false }: { initialWelcome?: bool
     setOpenedViews((current) => current.includes(nextView) ? current : [...current, nextView]);
     const nextUrl = new URL(window.location.href);
     nextUrl.hash = nextView;
-    window.history.pushState(window.history.state, "", `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`);
-    window.requestAnimationFrame(() => {
-      document.getElementById(nextView)?.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
+    if (nextUrl.href !== window.location.href) window.history.pushState(window.history.state, "", `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`);
+    window.scrollTo({ top: 0, behavior: "instant" });
   }, []);
 
   function handleSearchDialogKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
@@ -1326,9 +1249,7 @@ export default function Home({ initialWelcome = false }: { initialWelcome?: bool
         nextUrl,
       );
     }
-    window.requestAnimationFrame(() => {
-      document.getElementById(nextView)?.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
+    window.scrollTo({ top: 0, behavior: "instant" });
   }, [closeSearch, lang, selectedTopicIndex]);
 
   const selectSandboxLanguage = useCallback((language: Lang) => {
@@ -1399,9 +1320,8 @@ export default function Home({ initialWelcome = false }: { initialWelcome?: bool
       const nextView = workspaceViewFromHash(window.location.hash);
       setActiveView(nextView);
       setOpenedViews((current) => current.includes(nextView) ? current : [...current, nextView]);
-      window.requestAnimationFrame(() => {
-        document.getElementById(nextView)?.scrollIntoView({ block: "start" });
-      });
+      const hasView = workspaceViews.some((view) => window.location.hash === `#${view.id}`);
+      setShowWelcome(!hasView && !new URLSearchParams(window.location.search).has("lang"));
     };
     syncViewFromHash();
     window.addEventListener("hashchange", syncViewFromHash);
@@ -1493,7 +1413,6 @@ export default function Home({ initialWelcome = false }: { initialWelcome?: bool
     };
 
     const onPopState = () => {
-      setShowWelcome(!new URLSearchParams(window.location.search).has("lang"));
       readCourseFromUrl();
     };
     readCourseFromUrl();
@@ -1531,6 +1450,10 @@ export default function Home({ initialWelcome = false }: { initialWelcome?: bool
           headers: { Accept: "application/json" },
           cache: "no-store",
         });
+        if (response.status === 401) {
+          if (active) setCompletionState("guest");
+          return;
+        }
         const data = await response.json() as {
           completions?: LessonCompletion[];
           error?: string;
@@ -1547,8 +1470,13 @@ export default function Home({ initialWelcome = false }: { initialWelcome?: bool
         }
         Object.values(grouped).forEach((topics) => topics.sort((left, right) => left - right));
         setCompletedTopics(grouped);
+        setCompletionFeed(data.completions || []);
+        setCompletionState("ready");
       } catch {
-        if (active) setCompletedTopics({});
+        if (active) {
+          setCompletedTopics({});
+          setCompletionState("error");
+        }
       }
     };
 
@@ -1556,7 +1484,7 @@ export default function Home({ initialWelcome = false }: { initialWelcome?: bool
     return () => {
       active = false;
     };
-  }, []);
+  }, [completionRevision]);
 
   async function callAi(
     mode: "chat" | "search",
@@ -1780,53 +1708,19 @@ export default function Home({ initialWelcome = false }: { initialWelcome?: bool
   }
 
   return (
-    <main className={`learning-workspace${showWelcome ? " is-welcome" : ""}`}>
-        <div className="ambient one" /><div className="ambient two" />
-        <header className="topbar glass" inert={searchOpen ? true : undefined} aria-hidden={searchOpen || undefined}>
-          <a className="brand" href="#learn" onClick={(event) => { event.preventDefault(); navigateToWorkspaceView("learn"); }}><span className="brandmark">&lt;/&gt;</span><span>Blinga <span>coding</span></span></a>
-          <nav aria-label="学习工作区快捷入口">
-            {workspaceViews.map((view) => <a
-              className={activeView === view.id ? "active" : ""}
-              href={`#${view.id}`}
-              key={view.id}
-              onClick={(event) => { event.preventDefault(); navigateToWorkspaceView(view.id); }}
-            >{view.label}</a>)}
-          </nav>
-          <div className="header-actions"><button ref={searchTriggerRef} className="search-trigger" onClick={openSearch}>⌕ <span>搜索知识点</span></button><ThemeToggle /><AccountMenu /></div>
-        </header>
-
-        {showWelcome && <section className="learning-overview" aria-labelledby="learning-overview-title">
-          <div className="learning-overview-hero">
-            <div className="learning-overview-copy">
-              <span className="learning-overview-eyebrow">用好奇心，写出下一行代码</span>
-              <h1 id="learning-overview-title">让每一个创意，<br />都能变成<span>代码</span></h1>
-              <p>从基础知识到项目实训，沿着自己的节奏学习编程。看懂原理、动手练习，让每一步都有收获。</p>
-              <div className="learning-overview-actions">
-                <button type="button" onClick={() => navigateToCourse(lang, topicByLang[lang])}>▶ 开始学习</button>
-                <a href="#learning-path">探索学习路径 ↗</a>
-              </div>
-            </div>
-            <div className="learning-overview-art" aria-hidden="true"><Image src="/pastel-coding-hero.webp" width={768} height={512} alt="" priority unoptimized /></div>
-            <div className="learning-overview-progress">
-              <h2>我的学习进度 <span aria-hidden="true">✦</span></h2>
-              <p>{progressReady ? `已完成 ${Object.values(completedTopics).reduce((sum, topics) => sum + topics.length, 0)} 个知识点` : "正在读取学习进度…"}</p>
-              <div className="learning-overview-progress-track"><span style={{ width: `${Math.min(100, (completedForCurrentLanguage.length / lesson.topics.length) * 100)}%` }} /></div>
-              <div className="learning-overview-current"><b>{lang}</b><span>{lesson.title}</span></div>
-              <button type="button" onClick={() => navigateToCourse(lang, topicByLang[lang])}>继续学习 →</button>
-            </div>
-          </div>
-          <div className="learning-overview-tiles" id="learning-path">
-            <a href={`/courses/${languageSlugs[lang]}`}><span>⌘</span><div><b>编程入门</b><small>从基础知识出发，建立清晰的编程思维。</small></div><i aria-hidden="true">↗</i></a>
-            <a href={buildCourseUrl(lang, topicByLang[lang], "map")}><span>◈</span><div><b>知识图谱</b><small>看见知识间的联系，找到下一步方向。</small></div><i aria-hidden="true">↗</i></a>
-            <a href={buildCourseUrl(lang, topicByLang[lang], "lab")}><span>▣</span><div><b>在线实训</b><small>在编辑器中运行代码，即时验证想法。</small></div><i aria-hidden="true">↗</i></a>
-          </div>
-          <div className="learning-overview-language-links"><h2>选择一门语言，继续探索</h2><div>{languageOrder.map((language) => <a href={`/courses/${languageSlugs[language]}`} key={language}>{language}<span aria-hidden="true">→</span></a>)}</div></div>
-        </section>}
+    <main className="learning-workspace studio-workspace">
+        <StudioNavigation lang={lang} topicIndex={selectedTopicIndex} current={showWelcome ? "home" : activeView}
+          onView={(view) => showWelcome ? navigateToCourse(lang, selectedTopicIndex, false, view) : navigateToWorkspaceView(view)}
+          onSearch={openSearch} searchRef={searchTriggerRef} inert={searchOpen} />
+        {showWelcome && <div inert={searchOpen || undefined} aria-hidden={searchOpen || undefined}>
+          <StudioHome lang={lang} topicByLang={topicByLang} completedTopics={completedTopics} progressReady={progressReady}
+            completionFeed={completionFeed} completionState={completionState} />
+        </div>}
 
         <div className={`search-overlay ${searchOpen ? "open" : ""}`} hidden={!searchOpen} onMouseDown={(event) => { if (event.currentTarget === event.target) closeSearch(); }}>
           <div ref={searchDialogRef} className="search-dialog glass" role="dialog" aria-modal="true" aria-labelledby="global-search-title" onKeyDown={handleSearchDialogKeyDown}>
             <div className="search-dialog-head"><div><b id="global-search-title">全站课程与 AI 搜索</b></div><button onClick={closeSearch} aria-label="关闭搜索">×</button></div>
-            <div className="search-box"><input ref={searchInputRef} value={searchQuery} onChange={(event) => updateSearchQuery(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") search(); }} placeholder="例如：循环、指针、异步编程…" /><button onClick={search} disabled={!searchQuery.trim() || searchBusy}>{searchBusy ? "分析中" : "AI 智能问答"}</button></div>
+            <div className="search-box"><input ref={searchInputRef} aria-label="搜索课程和知识点" value={searchQuery} onChange={(event) => updateSearchQuery(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing) search(); }} placeholder="例如：循环、指针、异步编程…" /><button onClick={search} disabled={!searchQuery.trim() || searchBusy}>{searchBusy ? "分析中" : "AI 智能问答"}</button></div>
             {searchQuery.trim() && <section className="course-search-results" aria-label="即时课程匹配">
               <header><span>即时课程匹配</span><b>{courseMatches.length ? `${courseMatches.length} 个结果` : "暂无匹配"}</b></header>
               {courseMatches.length > 0
@@ -1853,132 +1747,51 @@ export default function Home({ initialWelcome = false }: { initialWelcome?: bool
           </div>
         </div>
 
-        <div className="workspace" inert={searchOpen ? true : undefined} aria-hidden={searchOpen || undefined}>
-          <aside className="sidebar glass" aria-label="课程导航">
-            <a className="course-nav-back" href="/home">← 全部编程语言</a>
-            <a className="language selected course-root-link" href={`/courses/${languageSlugs[lang]}`}>
-              <span>{lang}</span>
-            </a>
-            <nav className="course-topic-nav" aria-label={`${lang} 知识点`}>
-              {lesson.topics.map((topic, index) =>
-                <a
-                  className={[
-                    selectedTopicIndex === index ? "active" : "",
-                    completedForCurrentLanguage.includes(index) ? "completed" : "",
-                  ].filter(Boolean).join(" ")}
-                  href={buildCourseUrl(lang, index)}
-                  key={topic}
-                  onClick={(event) => {
-                    event.preventDefault();
-                    navigateToTopic(index);
-                  }}
-                >
-                  <span>{String(index + 1).padStart(2, "0")}</span>
-                  <b>{topic}</b>
-                </a>
-              )}
-            </nav>
-            <div className="course-switcher">
-              <span>切换编程语言</span>
-              <div>{(Object.keys(lessons) as Lang[]).filter((key) => key !== lang).map((key) =>
-                <a href={`/courses/${languageSlugs[key]}`} aria-label={`进入 ${key} 课程`} key={key}>{key}</a>
-              )}</div>
-            </div>
-          </aside>
-
-          <section className="content">
-            <div className="mobile-chapter-navigation">
-              <label htmlFor="mobile-language-select">编程语言</label>
-              <select
-                id="mobile-language-select"
-                value={lang}
-                onChange={(event) => {
-                  const language = event.target.value;
-                  if (isCourseLanguage(language)) navigateToCourse(language, topicByLang[language], false);
-                }}
-              >
+        <div className={`studio-workspace-grid ${activeView === "learn" ? "studio-reader-grid" : ""}`} data-view={activeView}
+          hidden={showWelcome} inert={searchOpen || undefined} aria-hidden={searchOpen || undefined}>
+          {!showWelcome && activeView !== "lab" && <StudioChapterRail lang={lang} topicIndex={selectedTopicIndex}
+            completed={completedForCurrentLanguage} completionState={completionState} compact={activeView !== "learn"} view={activeView === "map" || activeView === "notes" ? activeView : undefined}
+            onTopic={(index) => navigateToCourse(lang, index, false, activeView)} />}
+          <section className="studio-mobile-chapters" aria-label="移动端课程导航" hidden={activeView === "lab"}>
+            <label>编程语言
+              <select id="mobile-language-select" value={lang} onChange={(event) => {
+                const language = event.target.value;
+                if (isCourseLanguage(language)) navigateToCourse(language, topicByLang[language], false, activeView);
+              }}>
                 {languageOrder.map((language) => <option key={language}>{language}</option>)}
               </select>
-              <label htmlFor="mobile-chapter-select">当前章节</label>
-              <select
-                id="mobile-chapter-select"
-                value={selectedTopicIndex}
-                onChange={(event) => navigateToTopic(Number(event.target.value))}
-              >
-                {lesson.topics.map((topic, index) => <option value={index} key={topic}>
-                  {String(index + 1).padStart(2, "0")} · {topic}
-                </option>)}
+            </label>
+            <label>当前章节
+              <select id="mobile-chapter-select" value={selectedTopicIndex} onChange={(event) => navigateToCourse(lang, Number(event.target.value), false, activeView)}>
+                {baseLesson.topics.map((topic, index) => <option value={index} key={topic}>{String(index + 1).padStart(2, "0")} · {topic}</option>)}
               </select>
-            </div>
-            <div className="breadcrumb">学习中心 <span>/</span> {lang} <span>/</span> 第 {String(topicByLang[lang] + 1).padStart(2, "0")} 节</div>
-            <div className="lesson-head">
-              <div><p>{lesson.kicker}</p><h1>{lesson.title}</h1><div className="meta"><span>◉ 3 个练习</span><span className="level">基础</span><span>{currentTopicCompleted ? "✓ 当前知识点已完成" : "通过自动判题后记录完成"}</span></div></div>
-              <div className="lesson-head-art" aria-hidden="true"><Image src="/pastel-coding-hero.webp" width={768} height={512} alt="" unoptimized /></div>
-              <div className="pager">
-                <button
-                  disabled={isFirstTopic}
-                  onClick={() => navigateToTopic(selectedTopicIndex - 1)}
-                  aria-label="进入上一节课程"
-                >
-                  ← 上一节
-                </button>
-                <button
-                  className="primary"
-                  disabled={isLastTopic}
-                  onClick={() => navigateToTopic(selectedTopicIndex + 1)}
-                  aria-label="进入下一节课程"
-                >
-                  下一节 →
-                </button>
-              </div>
-            </div>
-
-            <nav className="workspace-view-tabs" aria-label="课程工作区视图">
-              {workspaceViews.map((view) => <a
-                id={`workspace-tab-${view.id}`}
-                className={activeView === view.id ? "active" : ""}
-                href={`#${view.id}`}
-                aria-current={activeView === view.id ? "page" : undefined}
-                key={view.id}
-                onClick={(event) => { event.preventDefault(); navigateToWorkspaceView(view.id); }}
-              >
-                <b>{view.label}</b>
-                <span>{view.description}</span>
-              </a>)}
-            </nav>
-
-            <div className="workspace-view" id="learn" aria-labelledby="workspace-tab-learn" hidden={activeView !== "learn"}>
-              <article className="lesson-card"><h2>{lesson.title}：核心概念与实践</h2><p>{lesson.desc}</p><div className="note"><b>学习方式</b><span>先理解概念和执行过程，再阅读代码示例，最后进入在线实训完成修改与验证。</span></div></article>
-              <DeepLesson lang={lang} topicIndex={selectedTopicIndex} />
-
-              <div className="code-example glass">
-                <div className="pane-head code-example-actions"><button onClick={() => navigator.clipboard?.writeText(lesson.code)}>复制代码</button></div>
-                <pre><code>{lesson.code}</code></pre>
-                <div className="example-foot"><a href="#lab" onClick={(event) => { event.preventDefault(); navigateToWorkspaceView("lab"); }}>进入练习</a></div>
-              </div>
-            </div>
-
-            <div className="workspace-view" data-workspace-view="notes" hidden={activeView !== "notes"}>
-              {openedViews.includes("notes") && <LessonNotes
-                key={`${lang}:${selectedTopicIndex}`}
-                lang={lang}
-                topicIndex={selectedTopicIndex}
-                lessonTitle={lesson.title}
-              />}
-            </div>
-            <div className="workspace-view" data-workspace-view="map" hidden={activeView !== "map"}>
-              {openedViews.includes("map") && <DynamicKnowledgeGraph lesson={lesson} code={lesson.code} />}
-            </div>
-            <div className="workspace-view" data-workspace-view="lab" hidden={activeView !== "lab"}>
-              {openedViews.includes("lab") && <StableSandbox lang={lang} setLang={selectSandboxLanguage} lesson={lesson} topicIndex={selectedTopicIndex} onContextChange={syncSandboxContext} onLessonCompleted={markLessonCompleted} />}
-            </div>
+            </label>
           </section>
-
-          <nav className="mobile-lesson-pager glass" aria-label="章节翻页">
-            <button disabled={isFirstTopic} onClick={() => navigateToTopic(selectedTopicIndex - 1)} aria-label="进入上一节课程">← <span>上一节</span></button>
-            <strong>{selectedTopicIndex + 1} / {lesson.topics.length}</strong>
-            <button disabled={isLastTopic} onClick={() => navigateToTopic(selectedTopicIndex + 1)} aria-label="进入下一节课程"><span>下一节</span> →</button>
-          </nav>
+          {!showWelcome && activeView === "learn" && <div className="studio-reader-main" id="learn" aria-labelledby="workspace-tab-learn">
+            <StudioLessonHeader lang={lang} topicIndex={selectedTopicIndex} />
+            <DeepLesson lang={lang} topicIndex={selectedTopicIndex} onPractice={() => navigateToWorkspaceView("lab")} />
+            <nav className="studio-chapter-pager" aria-label="章节翻页">
+              <button type="button" disabled={isFirstTopic} onClick={() => navigateToTopic(selectedTopicIndex - 1)} aria-label="进入上一节课程">上一节</button>
+              <strong>{selectedTopicIndex + 1} / {baseLesson.topics.length}</strong>
+              <button type="button" disabled={isLastTopic} onClick={() => navigateToTopic(selectedTopicIndex + 1)} aria-label="进入下一节课程">下一节</button>
+            </nav>
+          </div>}
+          {!showWelcome && activeView === "learn" && <StudioLearningAside lang={lang} topicIndex={selectedTopicIndex} completed={currentTopicCompleted}
+            completionState={completionState} onPractice={() => navigateToWorkspaceView("lab")} onNotes={() => navigateToWorkspaceView("notes")} />}
+          <div className="studio-view-body" data-workspace-view="notes" hidden={activeView !== "notes"}>
+            {openedViews.includes("notes") && <LessonNotes key={`${lang}:${selectedTopicIndex}`} lang={lang}
+              topicIndex={selectedTopicIndex} lessonTitle={lesson.title} />}
+          </div>
+          <div className="studio-view-body" data-workspace-view="map" hidden={activeView !== "map"}>
+            {openedViews.includes("map") && <DynamicKnowledgeGraph lesson={lesson} code={lesson.code} lang={lang}
+              topicIndex={selectedTopicIndex} onPractice={() => navigateToWorkspaceView("lab")} />}
+          </div>
+          <div className="studio-view-body" data-workspace-view="lab" hidden={activeView !== "lab"}>
+            {openedViews.includes("lab") && <StableSandbox lang={lang} setLang={selectSandboxLanguage} lesson={lesson}
+              topicIndex={selectedTopicIndex} onContextChange={syncSandboxContext} onLessonCompleted={markLessonCompleted}
+              active={activeView === "lab" && !showWelcome}
+              completedCount={completionState === "ready" ? completedForCurrentLanguage.length : undefined} onBack={() => navigateToWorkspaceView("learn")} />}
+          </div>
         </div>
 
         <aside

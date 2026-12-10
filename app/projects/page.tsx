@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PROJECT_LANGUAGE_META, PROJECT_LANGUAGE_SLUGS, getProjectsForLanguage } from "../../data/project-blueprints";
 import ThemeToggle from "../theme-toggle";
+import { SecondaryIllustration, SecondaryTopbar } from "../studio-secondary";
 
 export const metadata: Metadata = {
   title: "项目实战 · Blinga coding",
@@ -9,20 +10,24 @@ export const metadata: Metadata = {
 };
 
 export default function ProjectsPage() {
-  return <main className="projects-page">
-    <header className="projects-topbar">
-      <Link className="projects-brand" href="/home"><span aria-hidden="true">&lt;/&gt;</span><b>Blinga <em>coding</em></b></Link>
-      <nav aria-label="项目实战导航"><Link href="/home">学习中心</Link><Link href="/projects" aria-current="page">项目实战</Link><Link href="/forum">用户论坛</Link></nav>
-      <ThemeToggle />
-    </header>
+  const projects = PROJECT_LANGUAGE_SLUGS.flatMap(getProjectsForLanguage);
+  return <main className="projects-page studio-secondary-page">
+    <SecondaryTopbar label="项目实战导航" links={[
+      { href: "/home", label: "学习中心" },
+      { href: "/projects", label: "项目实战", active: true },
+      { href: "/forum", label: "用户论坛" },
+    ]}><ThemeToggle /></SecondaryTopbar>
 
-    <section className="projects-hero">
-      <p className="projects-eyebrow">PROJECT-BASED LEARNING</p>
-      <h1>把知识点，做成真正能运行的作品</h1>
-      <p>每个项目拆成三个里程碑，并回链到现有课程。先完成一个可运行案例，再进入更完整的工程路线。</p>
-      <div className="projects-hero-stats" aria-label="项目概览">
-        <span><b>4</b> 种语言</span><span><b>8</b> 个项目蓝图</span><span><b>4</b> 个在线案例</span>
+    <section className="studio-projects-hero" aria-labelledby="studio-projects-title">
+      <div>
+        <span className="studio-section-chip">项目实战</span>
+        <h1 id="studio-projects-title">把知识点，做成能运行的作品</h1>
+        <p>把课程串成可完成的里程碑。先做出一个可以运行的案例，再挑战更完整的项目。</p>
+        <div className="projects-hero-stats" aria-label="项目概览">
+          <span><b>{PROJECT_LANGUAGE_SLUGS.length}</b> 种语言</span><span><b>{projects.length}</b> 个项目蓝图</span><span><b>{projects.filter((project) => project.runnable).length}</b> 个在线案例</span>
+        </div>
       </div>
+      <SecondaryIllustration />
     </section>
 
     <div className="projects-catalog">

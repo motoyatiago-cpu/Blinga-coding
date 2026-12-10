@@ -9,13 +9,14 @@ const cssUrl = new URL("../app/globals.css", import.meta.url);
 
 test("provides deep-linked learning workspace views and lazy heavy panels", async () => {
   const page = await readFile(workspaceUrl, "utf8");
+  const nav = await readFile(new URL("../app/studio-navigation.tsx", import.meta.url), "utf8");
 
   assert.match(page, /type WorkspaceView = "learn" \| "lab" \| "map" \| "notes"/);
-  assert.match(page, /href=\{`#\$\{view\.id\}`\}/);
+  assert.match(nav, /href=\{buildCourseUrl\(lang, topicIndex, id\)\}/);
   assert.match(page, /workspaceViewFromHash\(window\.location\.hash\)/);
   assert.match(page, /openedViews\.includes\("map"\) && <DynamicKnowledgeGraph/);
   assert.match(page, /openedViews\.includes\("lab"\) && <StableSandbox/);
-  assert.match(page, /hidden=\{activeView !== "learn"\}/);
+  assert.match(page, /!showWelcome && activeView === "learn" &&/);
 });
 
 test("loads React Flow only after the graph view is requested", async () => {
@@ -31,7 +32,7 @@ test("loads React Flow only after the graph view is requested", async () => {
   assert.match(page, /\{ ssr: false, loading: KnowledgeGraphLoading \}/);
   assert.match(graph, /from "@xyflow\/react"/);
   assert.match(graph, /import "@xyflow\/react\/dist\/style\.css"/);
-  assert.match(graph, /<ReactFlowProvider>/);
+  assert.match(graph, /<ReactFlowProvider key=\{key\}>/);
   assert.match(graph, /function GraphDocumentExport\(\)/);
 });
 
@@ -47,19 +48,20 @@ test("keeps search modal focus contained and restores the opener", async () => {
   assert.match(page, /hidden=\{!searchOpen\}/);
 });
 
-test("adds skip navigation, mobile chapter selection, and persistent paging", async () => {
-  const [layout, page, css] = await Promise.all([
+test("retains skip navigation, mobile chapter selection, and chapter paging", async () => {
+  const [layout, page, css, studio] = await Promise.all([
     readFile(layoutUrl, "utf8"),
     readFile(workspaceUrl, "utf8"),
     readFile(cssUrl, "utf8"),
+    readFile(new URL("../app/studio.css", import.meta.url), "utf8"),
   ]);
 
   assert.match(layout, /className="skip-link" href="#main-content"/);
   assert.match(layout, /id="main-content" tabIndex=\{-1\}/);
   assert.match(page, /id="mobile-chapter-select"/);
-  assert.match(page, /className="mobile-lesson-pager glass"/);
-  assert.match(css, /\.mobile-lesson-pager\{[\s\S]*?position:fixed/);
-  assert.match(css, /bottom:max\(12px,env\(safe-area-inset-bottom\)\)/);
+  assert.match(page, /className="studio-chapter-pager"/);
+  assert.match(page, /navigateToTopic\(selectedTopicIndex [+-] 1\)/);
+  assert.match(studio, /@media \(max-width: 740px\)[\s\S]*?\.studio-mobile-chapters/);
   assert.match(css, /@media\(pointer:coarse\)/);
   assert.match(css, /@media\(prefers-reduced-motion:reduce\)/);
 });

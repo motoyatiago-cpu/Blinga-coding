@@ -1,6 +1,7 @@
 "use client";
 
 import ThemeToggle from "../theme-toggle";
+import { StudioAuthFrame } from "../studio-secondary";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 
@@ -91,10 +92,7 @@ export default function LoginClient() {
   }
 
   return (
-    <main className="login-page">
-      <a className="login-brand" href="/home"><i>&lt;/&gt;</i><span>Blinga <b>coding</b></span></a>
-      <ThemeToggle className="theme-toggle-float" />
-      <section className="login-panel" aria-labelledby="login-title">
+    <StudioAuthFrame mode="login" formTitle="login-title" controls={<ThemeToggle />}>
         <header><h1 id="login-title">欢迎回来</h1><p>请输入你的账号信息。</p></header>
         {message && <div className="login-message" role="status">{message}</div>}
         <form className="password-login-form" onSubmit={login}>
@@ -109,7 +107,6 @@ export default function LoginClient() {
         </div>}
         <p className="register-entry">还没有账号？ <a href="/register">立即注册</a></p>
         <a className="guest-entry" href="/home"><span>访客浏览</span><small>无需登录，仅浏览公开课程</small></a>
-      </section>
-    </main>
+    </StudioAuthFrame>
   );
 }

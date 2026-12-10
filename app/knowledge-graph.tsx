@@ -22,16 +22,22 @@ import {
   memo,
   useCallback,
   useContext,
+  useEffect,
+  useMemo,
+  useRef,
   useState,
   type CSSProperties,
 } from "react";
+import type { CourseLesson, Lang } from "../data/course-content";
+import { StudioGlyph } from "./studio-navigation";
+import "./studio-graph.css";
 
 export type KnowledgeGraphProps = {
-  lesson: {
-    title: string;
-    desc: string;
-  };
+  lesson: CourseLesson;
   code: string;
+  lang: Lang;
+  topicIndex: number;
+  onPractice: () => void;
 };
 
 type KnowledgeData = {
@@ -42,6 +48,8 @@ type KnowledgeData = {
 };
 
 type KnowledgeNode = Node<KnowledgeData, "knowledge">;
+type GraphSnapshot = { nodes: KnowledgeNode[]; edges: Edge[]; selectedId: string | null };
+const branchColors = ["#f88ea9", "#77b9f7", "#5dd7ab", "#f5c057", "#aa93eb"];
 
 const starterNodes: KnowledgeNode[] = [
   { id: "root", type: "knowledge", position: { x: 420, y: 180 }, data: { title: "循环结构", description: "控制重复执行的核心语法", color: "#58e6ba", depth: 0 } },
@@ -58,6 +66,32 @@ const starterEdges: Edge[] = [
   ["control", "break"], ["control", "continue"],
 ].map(([source, target]) => ({ id: `${source}-${target}`, source, target, animated: true }));
 
+function seedGraph(lesson: CourseLesson): GraphSnapshot {
+  if (lesson.id === "python-04") return { nodes: starterNodes, edges: starterEdges, selectedId: "root" };
+  const branches = [
+    ...lesson.concepts.slice(0, 3),
+    ...(lesson.debugging[0] ? [{ title: "调试方法", text: lesson.debugging[0] }] : []),
+    ...(lesson.exercises[0]?.verification ? [{ title: "练习验证", text: lesson.exercises[0].verification }] : []),
+  ];
+  const slots = [{x: 40, y: 20}, {x: 735, y: 20}, {x: 30, y: 220}, {x: 745, y: 220}, {x: 385, y: 352}];
+  return {
+    selectedId: "root",
+    nodes: [
+      { id: "root", type: "knowledge", position: {x: 385, y: 133}, data: { title: lesson.topic, description: lesson.mentalModel, color: "#aa93eb", depth: 0 } },
+      ...branches.map((concept, index): KnowledgeNode => ({
+        id: `concept-${index}`, type: "knowledge", position: slots[index],
+        data: { title: concept.title, description: concept.text, color: branchColors[index], depth: 1 },
+      })),
+    ],
+    edges: branches.map((_, index): Edge => ({
+      id: `root-concept-${index}`, source: "root", target: `concept-${index}`,
+      ...(index === 0 || index === 2 ? { sourceHandle: "out-left", targetHandle: "in-right" }
+        : index === 4 ? { sourceHandle: "out-bottom", targetHandle: "in-top" }
+        : { sourceHandle: "out-right", targetHandle: "in-left" }),
+    })),
+  };
+}
+
 const GraphActions = createContext<{
   updateNode: (id: string, patch: Partial<KnowledgeData>) => void;
   removeNode: (id: string) => void;
@@ -66,10 +100,13 @@ const GraphActions = createContext<{
 function KnowledgeCard({ id, data, selected }: NodeProps<KnowledgeNode>) {
   const { updateNode, removeNode } = useContext(GraphActions);
   return (
-    <article className={`knowledge-node ${selected ? "selected" : ""}`} style={{ "--node-color": data.color } as CSSProperties}>
-      <Handle type="target" position={Position.Left} />
+    <article className={`studio-graph-node ${selected ? "is-selected" : ""}`} data-root={data.depth === 0}
+      style={{ "--node-color": data.color } as CSSProperties}>
+      <Handle id="in-left" type="target" position={Position.Left} />
+      <Handle id="in-right" type="target" position={Position.Right} />
+      <Handle id="in-top" type="target" position={Position.Top} />
       <div className="node-topline">
-        <span>{data.depth === 0 ? "核心主题" : `L${data.depth} 知识点`}</span>
+        <span><StudioGlyph name={data.depth === 0 ? "graph" : "book"} />{data.depth === 0 ? "核心主题" : "课程知识点"}</span>
         <button className="node-delete nodrag" onClick={() => removeNode(id)} aria-label="删除节点">×</button>
       </div>
       <input
@@ -88,18 +125,31 @@ function KnowledgeCard({ id, data, selected }: NodeProps<KnowledgeNode>) {
         <span>文字高亮</span>
         <input type="color" value={data.color} onChange={(event) => updateNode(id, { color: event.target.value })} />
       </label>
-      <Handle type="source" position={Position.Right} />
+      <Handle id="out-right" type="source" position={Position.Right} />
+      <Handle id="out-left" type="source" position={Position.Left} />
+      <Handle id="out-bottom" type="source" position={Position.Bottom} />
     </article>
   );
 }
 
 const nodeTypes = { knowledge: KnowledgeCard };
 
-function KnowledgeGraph({ lesson, code }: KnowledgeGraphProps) {
-  const [nodes, setNodes, onNodesChange] = useNodesState<KnowledgeNode>(starterNodes);
-  const [edges, setEdges, onEdgesChange] = useEdgesState(starterEdges);
+function KnowledgeGraph({ lesson, code, lang, topicIndex, onPractice, loadSnapshot, saveSnapshot }: KnowledgeGraphProps & {
+  loadSnapshot: () => GraphSnapshot | undefined;
+  saveSnapshot: (snapshot: GraphSnapshot) => void;
+}) {
+  const [initial] = useState(() => loadSnapshot() || seedGraph(lesson));
+  const [nodes, setNodes, onNodesChange] = useNodesState<KnowledgeNode>(initial.nodes);
+  const [edges, setEdges, onEdgesChange] = useEdgesState(initial.edges);
   const [busy, setBusy] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>("root");
+  const [selectedId, setSelectedId] = useState<string | null>(initial.selectedId);
+  const [practiceHint, setPracticeHint] = useState(true);
+  useEffect(() => { saveSnapshot({ nodes, edges, selectedId }); }, [nodes, edges, selectedId, saveSnapshot]);
+
+  const displayEdges = useMemo(() => {
+    const colors = new Map(nodes.map((node) => [node.id, node.data.color]));
+    return edges.map((edge) => ({ ...edge, style: { ...edge.style, stroke: colors.get(edge.target), strokeWidth: 2.8 } }));
+  }, [edges, nodes]);
 
   const updateNode = useCallback((id: string, patch: Partial<KnowledgeData>) => {
     setNodes((current) => current.map((node) => node.id === id ? { ...node, data: { ...node.data, ...patch } } : node));
@@ -107,6 +157,7 @@ function KnowledgeGraph({ lesson, code }: KnowledgeGraphProps) {
   const removeNode = useCallback((id: string) => {
     setNodes((current) => current.filter((node) => node.id !== id));
     setEdges((current) => current.filter((edge) => edge.source !== id && edge.target !== id));
+    setSelectedId((current) => current === id ? null : current);
   }, [setEdges, setNodes]);
   const onConnect = useCallback((connection: Connection) => {
     setEdges((current) => addEdge({ ...connection, animated: true }, current));
@@ -114,14 +165,14 @@ function KnowledgeGraph({ lesson, code }: KnowledgeGraphProps) {
 
   function addKnowledgeNode() {
     const id = crypto.randomUUID();
-    const parent = selectedId ?? "root";
+    const parent = nodes.find((node) => node.id === selectedId) ?? nodes.find((node) => node.data.depth === 0) ?? nodes[0];
     setNodes((current) => [...current, {
       id,
       type: "knowledge",
       position: { x: 600 + Math.random() * 240, y: 120 + Math.random() * 300 },
       data: { title: "新知识点", description: "双击文字开始编辑", color: "#58e6ba", depth: 2 },
     }]);
-    setEdges((current) => [...current, { id: `${parent}-${id}`, source: parent, target: id, animated: true }]);
+    if (parent) setEdges((current) => [...current, { id: `${parent.id}-${id}`, source: parent.id, target: id, animated: true }]);
     setSelectedId(id);
   }
 
@@ -179,37 +230,45 @@ function KnowledgeGraph({ lesson, code }: KnowledgeGraphProps) {
   }
 
   return (
-    <section className="feature-section" id="map" aria-labelledby="workspace-tab-map">
-      <div className="section-heading">
-        <div><h2>动态知识图谱</h2></div>
-        <div className="toolbar">
-          <button onClick={addKnowledgeNode}>＋ 新增节点</button>
-          <button onClick={() => generateGraph(true)} disabled={busy}>✦ 扩写选中</button>
-          <button className="primary" onClick={() => generateGraph()} disabled={busy}>{busy ? "生成中…" : "✦ AI 生成"}</button>
-          <button onClick={exportGraph}>⇩ 导出</button>
+    <section className="studio-graph" id="map" aria-labelledby="studio-graph-title">
+      <header className="studio-graph-head">
+        <div><p>{lang} / 第 {String(topicIndex + 1).padStart(2, "0")} 节</p><h1 id="studio-graph-title"><StudioGlyph name="graph" />{lesson.topic} · 知识图谱</h1></div>
+        <div className="studio-graph-tools">
+          <button onClick={addKnowledgeNode}>新增节点</button>
+          <button onClick={() => generateGraph(true)} disabled={busy || !selectedId}>扩写选中</button>
+          <button data-primary onClick={() => generateGraph()} disabled={busy}>{busy ? "生成中…" : "AI 生成"}</button>
+          <button onClick={exportGraph}>导出图谱</button>
+          <GraphDocumentExport />
         </div>
-      </div>
-      <div className={`graph-shell glass ${busy ? "is-loading" : ""}`}>
+      </header>
+      <div className="studio-graph-canvas graph-shell" aria-busy={busy}>
         <GraphActions.Provider value={{ updateNode, removeNode }}>
           <ReactFlow
             nodes={nodes}
-            edges={edges}
+            edges={displayEdges}
             nodeTypes={nodeTypes}
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
             onConnect={onConnect}
             onNodeClick={(_, node) => setSelectedId(node.id)}
+            onNodesDelete={(deleted) => setSelectedId((id) => deleted.some((node) => node.id === id) ? null : id)}
             fitView
+            fitViewOptions={{ padding: 0.17, maxZoom: 1.06 }}
             onlyRenderVisibleElements
             minZoom={0.35}
             maxZoom={1.8}
           >
-            <Background color="#344158" gap={26} size={1} />
-            <MiniMap nodeColor={(node) => (node.data as KnowledgeData).color} pannable zoomable />
-            <Controls showInteractive={false} />
+            <Background color="var(--studio-dot)" gap={18} size={1.15} />
+            <MiniMap position="bottom-right" nodeColor={(node) => (node.data as KnowledgeData).color} pannable zoomable />
+            <Controls position="top-right" showInteractive={false} />
           </ReactFlow>
         </GraphActions.Provider>
       </div>
+      {practiceHint ? <aside className="studio-graph-hint">
+        <div><b>看懂图谱，动手试一试</b><p>用本节练习验证你对「{lesson.topic}」的理解。</p></div>
+        <button type="button" data-primary onClick={onPractice}>去练习</button>
+        <button type="button" onClick={() => setPracticeHint(false)}>稍后再说</button>
+      </aside> : null}
     </section>
   );
 }
@@ -222,14 +281,17 @@ function GraphDocumentExport() {
     window.setTimeout(() => window.print(), 40);
   }
 
-  return <div className="document-export glass"><div><b>导出当前知识图谱</b></div><button onClick={exportPdf}>⇩ 导出 PDF</button></div>;
+  return <button onClick={exportPdf}>导出 PDF</button>;
 }
 
 function KnowledgeGraphModule(props: KnowledgeGraphProps) {
+  const drafts = useRef(new Map<string, GraphSnapshot>());
+  const key = props.lesson.id;
+  const loadSnapshot = useCallback(() => drafts.current.get(key), [key]);
+  const saveSnapshot = useCallback((snapshot: GraphSnapshot) => { drafts.current.set(key, snapshot); }, [key]);
   return (
-    <ReactFlowProvider>
-      <KnowledgeGraph {...props} />
-      <GraphDocumentExport />
+    <ReactFlowProvider key={key}>
+      <KnowledgeGraph {...props} loadSnapshot={loadSnapshot} saveSnapshot={saveSnapshot} />
     </ReactFlowProvider>
   );
 }

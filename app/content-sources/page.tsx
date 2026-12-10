@@ -1,15 +1,22 @@
 import { contentSources } from "../../data/course-content";
 import ThemeToggle from "../theme-toggle";
+import { SecondaryTopbar } from "../studio-secondary";
+
+const usageLabels = {
+  fact_reference: "事实核对",
+  external_reading: "延伸阅读",
+  coverage_audit: "覆盖核对",
+} as const;
 
 export default function ContentSourcesPage() {
-  return <main className="content-sources-page">
-    <header className="topbar glass">
-      <a className="brand" href="/home"><span className="brandmark">&lt;/&gt;</span><span>Blinga <span>coding</span></span></a>
-      <div className="content-sources-actions"><ThemeToggle /><a href="/home">返回学习中心 →</a></div>
-    </header>
+  return <main className="content-sources-page studio-secondary-page studio-sources">
+    <SecondaryTopbar label="课程来源页导航" links={[
+      { href: "/home", label: "学习中心" },
+      { href: "/content-sources", label: "内容来源", active: true },
+    ]}><ThemeToggle /></SecondaryTopbar>
     <article className="content-sources-document">
       <header>
-        <p>CONTENT PROVENANCE</p>
+        <p className="studio-section-chip">开放课程</p>
         <h1>课程内容来源与许可证</h1>
         <span>最后整理：2026-10-22</span>
       </header>
@@ -20,14 +27,14 @@ export default function ContentSourcesPage() {
       <section>
         <h2>登记来源</h2>
         <div className="content-source-list">{contentSources.map((source) => <article key={source.id}>
-          <div><h3>{source.sourceName}</h3><span>{source.usageType}</span></div>
+          <div><h3>{source.sourceName}</h3><span>{usageLabels[source.usageType]}</span></div>
           <dl>
             <div><dt>版本</dt><dd>{source.sourceRevision}</dd></div>
             <div><dt>许可证</dt><dd><a href={source.licenseUrl} target="_blank" rel="noreferrer">{source.license}</a></dd></div>
             <div><dt>使用说明</dt><dd>{source.modificationSummary}</dd></div>
             <div><dt>检索日期</dt><dd>{source.retrievedAt}</dd></div>
           </dl>
-          <a className="content-source-link" href={source.sourceUrl} target="_blank" rel="noreferrer">查看原始来源 ↗</a>
+          <a className="content-source-link" href={source.sourceUrl} target="_blank" rel="noreferrer">查看原始来源</a>
         </article>)}</div>
       </section>
       <section>

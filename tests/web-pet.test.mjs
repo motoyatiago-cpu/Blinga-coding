@@ -157,8 +157,9 @@ test("runs the complete modular web pet assistant", async () => {
   assert.match(css, /\.web-pet-bubble\.is-visible/);
   assert.match(css, /\.web-pet-root:not\(\.is-dragging\):hover/);
   assert.match(css, /@media\(prefers-reduced-motion:reduce\)/);
-  assert.match(css, /html\[data-theme="light"\] \.web-pet-root/);
-  assert.match(css, /--web-pet-surface:#ffffff/);
+  assert.match(css, /html\[data-theme\] \.web-pet-root/);
+  assert.match(css, /--web-pet-surface:var\(--studio-panel\)/);
+  assert.match(css, /\.web-pet-root :is\(\.web-pet-menu-item,\.web-pet-feeling-panel header button,\.web-pet-feeling-options a\):focus-visible/);
   assert.match(css, /\.web-pet-menu-item\{[\s\S]*?background:var\(--web-pet-surface\)/);
   assert.match(css, /\.web-pet-feeling-panel\{[\s\S]*?background:var\(--web-pet-surface-strong\)/);
   assert.match(css, /\.web-pet-feeling-options a\{[\s\S]*?color:var\(--web-pet-muted\)/);

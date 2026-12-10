@@ -46,7 +46,7 @@ function Avatar({ actor }: { actor: Notification["actor"] }) {
   </span>;
 }
 
-export default function ForumNotifications({ authenticated }: { authenticated: boolean }) {
+export default function ForumNotifications({ authenticated, compact = false }: { authenticated: boolean; compact?: boolean }) {
   const panelId = useId();
   const [open, setOpen] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -160,7 +160,7 @@ export default function ForumNotifications({ authenticated }: { authenticated: b
     }
   }
 
-  return <div className="forum-notifications">
+  return <div className="forum-notifications" data-compact={compact || undefined}>
     <button
       ref={trigger}
       type="button"
@@ -175,7 +175,7 @@ export default function ForumNotifications({ authenticated }: { authenticated: b
       }}
     >
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>
-      <span>通知</span>
+      {!compact && <span>通知</span>}
       {unread > 0 ? <span className="forum-notification-badge" aria-hidden="true">{unread > 99 ? "99+" : unread}</span> : null}
       <span className="forum-sr-only" role="status" aria-atomic="true">{unread ? `${unread} 条通知未读` : "没有未读通知"}</span>
     </button>

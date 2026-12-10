@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import ThemeToggle from "../theme-toggle";
+import { StudioAuthFrame } from "../studio-secondary";
 
 async function readJson(response: Response): Promise<{ authenticated?: boolean; error?: string }> {
   const contentType = response.headers.get("Content-Type") || "";
@@ -41,10 +42,7 @@ export default function RegisterClient() {
     }
   }
 
-  return <main className="login-page">
-    <a className="login-brand" href="/home"><i>&lt;/&gt;</i><span>Blinga <b>coding</b></span></a>
-    <ThemeToggle className="theme-toggle-float" />
-    <section className="login-panel" aria-labelledby="register-title">
+  return <StudioAuthFrame mode="register" formTitle="register-title" controls={<ThemeToggle />}>
       <header><h1 id="register-title">创建账号</h1><p>注册后可以同步课程进度、代码草稿和学习记录。</p></header>
       {message && <div className="login-message" role="status">{message}</div>}
       <form className="password-login-form" onSubmit={register}>
@@ -55,6 +53,5 @@ export default function RegisterClient() {
       </form>
       <p className="register-entry">已有账号？ <a href="/login">返回登录</a></p>
       <a className="guest-entry" href="/home"><span>访客浏览</span><small>无需登录，仅浏览公开课程</small></a>
-    </section>
-  </main>;
+  </StudioAuthFrame>;
 }

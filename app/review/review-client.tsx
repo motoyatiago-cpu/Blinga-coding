@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { CODE_IMPORT_STORAGE_KEY } from "../code-viewer-dialog";
 import { buildCourseUrl } from "../course-links";
 import ThemeToggle from "../theme-toggle";
+import { SecondaryIllustration, SecondaryTopbar } from "../studio-secondary";
 
 type MasteryState = "not_started" | "learning" | "mastered" | "review_due";
 
@@ -133,26 +134,22 @@ export default function ReviewClient() {
   }
 
   return (
-    <main className="review-page">
-      <header className="review-topbar">
-        <a className="review-brand" href="/home" aria-label="返回 Blinga coding 学习中心">
-          <i aria-hidden="true">&lt;/&gt;</i><span>Blinga <b>coding</b></span>
-        </a>
-        <nav aria-label="复习页导航">
-          <a href="/profile">个人主页</a>
-          <a href="/home#lab">代码实训</a>
-          <ThemeToggle />
-        </nav>
-      </header>
+    <main className="review-page studio-secondary-page">
+      <SecondaryTopbar label="复习页导航" links={[
+        { href: "/profile", label: "个人主页" },
+        { href: "/review", label: "错题复习", active: true },
+        { href: "/home#lab", label: "代码实训" },
+      ]}><ThemeToggle /></SecondaryTopbar>
 
       <div className="review-shell">
-        <section className="review-hero" aria-labelledby="review-title">
+        <section className="review-hero studio-review-hero" aria-labelledby="review-title">
           <div>
-            <span className="review-eyebrow">REVIEW WORKSPACE</span>
+            <span className="studio-section-chip">错题复习</span>
             <h1 id="review-title">把错误变成下一次的把握</h1>
             <p>失败的判题会自动进入队列。重新载入当时代码、修正并通过判题，掌握度才会真正提升。</p>
+            <a className="review-secondary-link" href="/home#learn">继续学习</a>
           </div>
-          <a className="review-secondary-link" href="/home#learn">继续学习</a>
+          <SecondaryIllustration />
         </section>
 
         {message ? <p className="review-message" role="status">{message}</p> : null}

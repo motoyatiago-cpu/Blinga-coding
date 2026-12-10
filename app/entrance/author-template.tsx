@@ -136,7 +136,7 @@ export default function AuthorTemplate() {
           <li><span>04</span><div><strong>作者空间</strong><p>把创作经历与作品整理为独立页面。</p></div></li>
         </ol>
 
-        <a className="back-link" href="/">
+        <a className="back-link" href="/?view=account">
           <span aria-hidden="true">←</span>
           返回登录页面
         </a>
