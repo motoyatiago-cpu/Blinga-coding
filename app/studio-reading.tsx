@@ -2,11 +2,13 @@
 
 import Image from "next/image";
 import { useState, type ReactNode } from "react";
-import { courseDefinitions, languageOrder, sourceById, type Lang } from "../data/course-content";
+import { courseDefinitions, languageOrder, sourceById, type CourseLesson, type Lang } from "../data/course-content";
 import { getProjectPracticeLink } from "../data/project-languages";
 import { requestExistingAiAssistant } from "./ai-assistant-events";
 import { buildCourseUrl } from "./course-links";
+import { seedGraph } from "./lesson-graph-seed";
 import { studioCourseGroups } from "./studio-course-groups";
+import StudioExampleRun from "./studio-example-run";
 import { followStudioViewLink, StudioGlyph } from "./studio-navigation";
 import "./studio-reading.css";
 
@@ -223,7 +225,7 @@ function highlightCourseLine(line: string, lang: Lang) {
   return segments;
 }
 
-function StudioCodeExample({ lang, code, output }: { lang: Lang; code: string; output: string }) {
+function StudioCodeExample({ lang, code, output, stdin }: { lang: Lang; code: string; output: string; stdin: string }) {
   const [copyState, setCopyState] = useState("");
   async function copyExample() {
     try {
@@ -247,8 +249,38 @@ function StudioCodeExample({ lang, code, output }: { lang: Lang; code: string; o
     <section className="studio-reader-output" aria-labelledby="studio-reader-output-title">
       <header><h3 id="studio-reader-output-title"><span data-tone="mint"><ReaderIcon name="play" /></span>预期运行结果</h3></header>
       <pre><code>{output}</code></pre>
+      <StudioExampleRun lang={lang} code={code} stdin={stdin} />
     </section>
   </div>;
+}
+
+function StudioInlineGraph({ lesson, lang, topicIndex, onMap }: ReaderPosition & { lesson: CourseLesson; onMap: () => void }) {
+  const { nodes, edges } = seedGraph(lesson);
+  const tones = ["lilac", "peach", "sky", "mint", "cream", "lilac"];
+
+  function renderNode(id: string): ReactNode {
+    const index = nodes.findIndex((node) => node.id === id);
+    const node = nodes[index];
+    if (!node) return null;
+    const children = edges.filter((edge) => edge.source === id);
+    return <li key={id}>
+      <div className="studio-reader-graph-node" data-tone={tones[index % tones.length]}>
+        <strong>{node.data.title}</strong>
+        <p>{node.data.description}</p>
+      </div>
+      {children.length > 0 && <ul className="studio-reader-graph-branches">{children.map((edge) => renderNode(edge.target))}</ul>}
+    </li>;
+  }
+
+  return <section className="studio-reader-inline-graph" aria-labelledby="studio-reader-graph-title">
+    <div className="studio-reader-graph-head">
+      <h3 id="studio-reader-graph-title"><StudioGlyph name="graph" />本节知识图谱</h3>
+      <a className="studio-reader-action" href={buildCourseUrl(lang, topicIndex, "map")} onClick={(event) => followStudioViewLink(event, onMap)}>打开完整图谱</a>
+    </div>
+    <div className="studio-reader-graph-canvas">
+      <ul className="studio-reader-graph-tree" aria-label="本节知识点关系">{renderNode("root")}</ul>
+    </div>
+  </section>;
 }
 
 export function DeepLesson({ lang, topicIndex, onPractice, onMap }: ReaderPosition & { onPractice: () => void; onMap: () => void }) {
@@ -268,10 +300,8 @@ export function DeepLesson({ lang, topicIndex, onPractice, onMap }: ReaderPositi
           <p>{concept.text}</p>
         </section>)}
       </div>
-      <a className="studio-reader-action" href={buildCourseUrl(lang, topicIndex, "map")} onClick={(event) => followStudioViewLink(event, onMap)}>
-        <StudioGlyph name="graph" />知识图谱
-      </a>
-      <StudioCodeExample key={lesson.id} lang={lang} code={lesson.code} output={lesson.output} />
+      <StudioInlineGraph lesson={lesson} lang={lang} topicIndex={topicIndex} onMap={onMap} />
+      <StudioCodeExample key={lesson.id} lang={lang} code={lesson.code} output={lesson.output} stdin={lesson.judge.stdin} />
       <section aria-label="示例执行过程与边界">
         <h3>示例执行过程与边界</h3>
         {lesson.explanation.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}

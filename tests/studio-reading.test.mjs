@@ -63,8 +63,25 @@ test("the three-column reader renders the selected course's real data for every 
     }
     assert.match(html, /class="studio-reader-shortcuts"/, lang);
     const explanation = html.slice(html.indexOf('id="lesson-concepts"'), html.indexOf('id="lesson-errors"'));
-    assert.ok(explanation.includes(`href="${href.replace("&", "&amp;")}#map"`), lang);
-    assert.match(explanation, /知识图谱<\/a>/);
+    const graphStart = explanation.indexOf('class="studio-reader-inline-graph');
+    const exampleStart = explanation.indexOf('id="course-example"');
+    assert.ok(graphStart >= 0 && graphStart < exampleStart, `${lesson.id} should show its graph before the example`);
+    const graph = explanation.slice(graphStart, exampleStart);
+    assert.match(graph, /本节知识图谱/);
+    assert.doesNotMatch(graph, /<(?:details|template)\b/);
+    assert.ok(graph.includes(textForHtml(lesson.topic)), lesson.id);
+    for (const concept of lesson.concepts) {
+      assert.ok(graph.includes(textForHtml(concept.title)), `${lesson.id}: ${concept.title}`);
+    }
+    assert.ok(graph.includes(`href="${href.replace("&", "&amp;")}#map"`), lang);
+    assert.match(graph, /打开完整图谱\s*<\/a>/);
+
+    const output = explanation.match(/<section class="studio-reader-output"[^>]*>[\s\S]*?<\/section>/)?.[0];
+    assert.ok(output, `${lesson.id} should retain the example output panel`);
+    assert.match(output, /预期运行结果/);
+    assert.ok(output.includes(textForHtml(lesson.output.split("\n")[0])), lesson.id);
+    const buttons = output.match(/<button\b[^>]*>[\s\S]*?<\/button>/g) ?? [];
+    assert.ok(buttons.some((button) => button.includes("运行示例")), `${lesson.id} should render an actionable run button`);
     const extensions = html.slice(html.indexOf("学习拓展"), html.indexOf("Blinga 小助手"));
     assert.match(extensions, /href="\/review"[^\n]+错题复习/);
     for (const [index, exercise] of lesson.exercises.entries()) {
@@ -88,8 +105,51 @@ test("the course catalog retains every canonical chapter URL and exposes only ac
   });
 });
 
+test("the inline graph preserves the custom Python loop branches without loading the full graph editor", async () => {
+  const html = await render("/home?lang=Python&topic=4");
+  const inline = html.slice(html.indexOf('class="studio-reader-inline-graph"'), html.indexOf('id="course-example"'));
+  assert.match(inline, /本节知识图谱/);
+  assert.match(inline, /for 遍历/);
+  assert.match(inline, /流程控制[\s\S]*?<ul class="studio-reader-graph-branches">[\s\S]*?break[\s\S]*?continue/);
+  assert.doesNotMatch(html, /class="studio-graph-canvas"|knowledge-graph-[^"']+\.(?:js|css)/);
+});
+
 test("duplicate deep-link parameters render the same first lesson as browser URLSearchParams", async () => {
   const html = await render("/home?lang=Go&lang=Python&topic=2&topic=7");
   assert.ok(html.includes(textForHtml(courseDefinitions.Go.lessons[1].title)));
   assert.match(html, /href="\/home\?lang=Go&amp;topic=2#learn" aria-current="page"/);
+});
+
+test("the reader example runner forwards the provided stdin and does not count as a judged attempt", async (t) => {
+  const lesson = courseDefinitions.Python.lessons[0];
+  assert.ok(lesson.judge.stdin, "this example exercises an input-reading program");
+  const actualOutput = "这是执行服务返回的真实输出\n";
+  let submission;
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    assert.equal(new URL(url).pathname, "/submissions");
+    submission = JSON.parse(init.body);
+    return Response.json({
+      status: { id: 3, description: "Accepted" },
+      stdout: Buffer.from(actualOutput, "utf8").toString("base64"),
+      exit_code: 0,
+    });
+  });
+
+  const response = await worker.fetch(new Request("http://localhost/api/run", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ language: "Python", code: lesson.code, stdin: lesson.judge.stdin, judge: false }),
+  }), { CODE_RUNNER_URL: "https://runner.example" }, { waitUntil() {}, passThroughOnException() {} });
+
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.ok(submission, "the response must come from the execution backend");
+  assert.equal(Buffer.from(submission.source_code, "base64").toString("utf8"), lesson.code);
+  assert.equal(Buffer.from(submission.stdin, "base64").toString("utf8"), lesson.judge.stdin);
+  assert.equal(submission.enable_network, false);
+  assert.equal(result.stdout, actualOutput);
+  assert.notEqual(result.stdout, lesson.output);
+  assert.equal(result.judge, undefined);
+  assert.equal(result.completionSaved, false);
+  assert.equal(result.runRecorded, false);
 });
