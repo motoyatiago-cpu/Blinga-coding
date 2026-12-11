@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import ForumNotifications from "./forum/forum-notifications";
 import "./forum/forum.css";
 
@@ -76,12 +76,15 @@ function activateTransitionAccount(): Promise<SessionPayload> {
 }
 
 export default function AccountMenu({ showNotifications = false }: { showNotifications?: boolean } = {}) {
+  const menuId = useId();
   const [open, setOpen] = useState(false);
   const [session, setSession] = useState<SessionPayload | null>(null);
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [avatarRevision, setAvatarRevision] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const initialItemRef = useRef<"first" | "last">("first");
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -132,19 +135,48 @@ export default function AccountMenu({ showNotifications = false }: { showNotific
 
   useEffect(() => {
     if (!open) return;
-    const close = (event: MouseEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    const focusFrame = window.requestAnimationFrame(() => {
+      const items = rootRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)');
+      if (items?.length) items[initialItemRef.current === "first" ? 0 : items.length - 1].focus({ preventScroll: true });
+    });
+    const closeOutside = (event: Event) => {
+      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) setOpen(false);
     };
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", escape);
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("focusin", closeOutside);
     return () => {
-      document.removeEventListener("mousedown", close);
-      document.removeEventListener("keydown", escape);
+      window.cancelAnimationFrame(focusFrame);
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("focusin", closeOutside);
     };
   }, [open]);
+
+  function handleMenuKey(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.defaultPrevented || event.nativeEvent.isComposing) return;
+    if (event.key === "Escape" && open) {
+      event.preventDefault();
+      event.stopPropagation();
+      setOpen(false);
+      triggerRef.current?.focus({ preventScroll: true });
+      return;
+    }
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+    if (!open) {
+      if (event.target !== triggerRef.current || !["ArrowDown", "ArrowUp"].includes(event.key)) return;
+      event.preventDefault();
+      initialItemRef.current = event.key === "ArrowUp" ? "last" : "first";
+      setOpen(true);
+      return;
+    }
+    const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)'));
+    if (!items.length) return;
+    event.preventDefault();
+    const current = items.findIndex((item) => item === document.activeElement);
+    const index = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1
+      : event.key === "ArrowDown" ? (current + 1) % items.length
+      : (current <= 0 ? items.length - 1 : current - 1);
+    items[index].focus({ preventScroll: true });
+  }
 
   const displayName =
     session?.user?.displayName ||
@@ -207,14 +239,19 @@ export default function AccountMenu({ showNotifications = false }: { showNotific
 
   return (<>
     {showNotifications && <ForumNotifications authenticated={session?.authenticated === true} compact />}
-    <div className="account-menu" ref={rootRef}>
+    <div className="account-menu" ref={rootRef} onKeyDown={handleMenuKey}>
       <button
+        ref={triggerRef}
         className="avatar account-avatar hover-bounce"
         type="button"
         aria-label="打开个人账户菜单"
         aria-haspopup="menu"
+        aria-controls={menuId}
         aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          initialItemRef.current = "first";
+          setOpen((value) => !value);
+        }}
         style={
           session?.user?.avatarType === "preset" && session.user.avatarValue
             ? { background: session.user.avatarValue }
@@ -231,11 +268,12 @@ export default function AccountMenu({ showNotifications = false }: { showNotific
         className="account-avatar-input"
         type="file"
         accept="image/png,image/jpeg,image/webp"
+        tabIndex={-1}
         aria-label="选择新的头像图片"
         onChange={(event) => void uploadAvatar(event.target.files?.[0])}
       />
 
-      <div className={`account-popover glass ${open ? "open" : ""}`} role="menu" aria-hidden={!open}>
+      <div id={menuId} className={`account-popover glass ${open ? "open" : ""}`} role="menu" aria-label="个人账户" aria-hidden={!open} inert={!open}>
         <header>
           <div
             className="account-popover-avatar"

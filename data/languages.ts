@@ -1,5 +1,5 @@
 /** Lightweight shared language metadata. Course prose stays out of profile bundles. */
-export const languageOrder = ["Python", "C/C++", "JavaScript", "Java", "TypeScript", "Go"] as const;
+export const languageOrder = ["Python", "C/C++", "JavaScript", "Java", "TypeScript", "Go", "Rust", "Kotlin"] as const;
 export type Lang = typeof languageOrder[number];
 
 export const languageSettings: Record<Lang, { slug: string; fileName: string; extensions: string[]; judgeId: number }> = {
@@ -9,6 +9,8 @@ export const languageSettings: Record<Lang, { slug: string; fileName: string; ex
   Java: { slug: "java", fileName: "Main.java", extensions: [".java", ".txt"], judgeId: 91 },
   TypeScript: { slug: "typescript", fileName: "main.ts", extensions: [".ts", ".txt"], judgeId: 101 },
   Go: { slug: "go", fileName: "main.go", extensions: [".go", ".txt"], judgeId: 107 },
+  Rust: { slug: "rust", fileName: "main.rs", extensions: [".rs", ".txt"], judgeId: 108 },
+  Kotlin: { slug: "kotlin", fileName: "Main.kt", extensions: [".kt", ".txt"], judgeId: 111 },
 };
 
 export function isCourseLanguage(value: unknown): value is Lang {

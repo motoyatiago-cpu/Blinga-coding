@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useState, type ReactNode } from "react";
 import { courseDefinitions, languageOrder, sourceById, type Lang } from "../data/course-content";
+import { getProjectPracticeLink } from "../data/project-languages";
 import { requestExistingAiAssistant } from "./ai-assistant-events";
 import { buildCourseUrl } from "./course-links";
 import { studioCourseGroups } from "./studio-course-groups";
@@ -43,6 +44,8 @@ const languageVisuals: Record<Lang, { short: string; tone: string }> = {
   Java: { short: "Jv", tone: "peach" },
   TypeScript: { short: "TS", tone: "sky" },
   Go: { short: "Go", tone: "mint" },
+  Rust: { short: "Rs", tone: "peach" },
+  Kotlin: { short: "Kt", tone: "lilac" },
 };
 
 export function StudioLanguageMark({ lang }: { lang: Lang }) {
@@ -153,6 +156,7 @@ export function StudioLearningAside({ lang, topicIndex, completed, onPractice, o
 }) {
   const course = courseDefinitions[lang];
   const lesson = course.lessons[topicIndex];
+  const projectPractice = getProjectPracticeLink(course.slug);
   const exerciseIcons: ReaderIconName[] = ["check", "code", "chip"];
   const exerciseTones = ["mint", "lilac", "cream"];
   return <aside className="studio-reader-aside" aria-label="学习辅助">
@@ -181,7 +185,7 @@ export function StudioLearningAside({ lang, topicIndex, completed, onPractice, o
       <ReaderPanelHeading icon="layers" tone="lilac">学习拓展</ReaderPanelHeading>
       <div className="studio-reader-shortcuts">
         <button type="button" onClick={onNotes}><span data-tone="lilac"><ReaderIcon name="feather" /></span><span>学习笔记</span><ReaderIcon name="chevron" /></button>
-        <a href={`/projects#${course.slug}`}><span data-tone="cream"><ReaderIcon name="code" /></span><span>项目实战</span><ReaderIcon name="chevron" /></a>
+        <a href={projectPractice.href}><span data-tone="cream"><ReaderIcon name="code" /></span><span>{projectPractice.label}</span><ReaderIcon name="chevron" /></a>
         {lesson.furtherReading.map((reference) => <a key={reference.url} href={reference.url} target="_blank" rel="noreferrer">
           <span data-tone="sky"><ReaderIcon name="link" /></span><span>{reference.label}<small>在新标签页打开</small></span><ReaderIcon name="chevron" />
         </a>)}
@@ -263,6 +267,10 @@ export function DeepLesson({ lang, topicIndex, onPractice }: ReaderPosition & { 
         </section>)}
       </div>
       <StudioCodeExample key={lesson.id} lang={lang} code={lesson.code} output={lesson.output} />
+      <section aria-label="示例执行过程与边界">
+        <h3>示例执行过程与边界</h3>
+        {lesson.explanation.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+      </section>
       <aside className="studio-reader-tip" aria-label="学习提示">
         <span data-tone="cream"><ReaderIcon name="bulb" /></span>
         <div><h3>学习提示</h3><p>先理解概念和执行过程，再阅读代码示例，最后进入在线实训完成修改与验证。</p></div>

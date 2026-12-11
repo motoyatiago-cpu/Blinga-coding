@@ -34,6 +34,8 @@ import CodeViewerDialog, {
 import { buildCourseUrl, courseTopicIndex, courseTopicNumber } from "./course-links";
 import type { KnowledgeGraphProps } from "./knowledge-graph";
 import { useDraggableAiPanel } from "./use-draggable-ai-panel";
+import { lockBodyScroll } from "./body-scroll-lock";
+import "./studio-search.css";
 import {
   curriculum,
   lessons,
@@ -560,17 +562,16 @@ function Sandbox({
   useEffect(() => {
     if (!focusMode) return;
 
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const unlockScroll = lockBodyScroll();
     const exitOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setFocusMode(false);
+      if (event.key === "Escape" && !event.defaultPrevented && !event.isComposing) setFocusMode(false);
     };
     window.addEventListener("keydown", exitOnEscape);
     const focusFrame = window.requestAnimationFrame(() => editorRef.current?.focus());
 
     return () => {
       window.cancelAnimationFrame(focusFrame);
-      document.body.style.overflow = previousOverflow;
+      unlockScroll();
       window.removeEventListener("keydown", exitOnEscape);
     };
   }, [focusMode]);
@@ -1180,15 +1181,24 @@ export default function Home({ initialWelcome = false, initialLanguage = "Python
   const courseMatches = useMemo(() => findCourseMatches(searchQuery), [searchQuery]);
 
   const openSearch = useCallback(() => {
+    if (searchOpen) {
+      searchInputRef.current?.focus({ preventScroll: true });
+      return;
+    }
     searchReturnFocusRef.current = document.activeElement instanceof HTMLElement
+      && document.activeElement !== document.body
       ? document.activeElement
       : searchTriggerRef.current;
     setSearchOpen(true);
-  }, []);
+  }, [searchOpen]);
 
-  const closeSearch = useCallback(() => {
+  const closeSearch = useCallback((destination: "opener" | "lesson" = "opener") => {
     setSearchOpen(false);
-    window.requestAnimationFrame(() => searchReturnFocusRef.current?.focus());
+    window.requestAnimationFrame(() => {
+      const target = destination === "lesson" ? document.getElementById("learn") : searchReturnFocusRef.current;
+      if (target?.isConnected && !target.closest("[hidden],[inert]")) target.focus({ preventScroll: true });
+      else searchTriggerRef.current?.focus({ preventScroll: true });
+    });
   }, []);
 
   const navigateToWorkspaceView = useCallback((nextView: WorkspaceView) => {
@@ -1201,8 +1211,10 @@ export default function Home({ initialWelcome = false, initialLanguage = "Python
   }, []);
 
   function handleSearchDialogKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (event.nativeEvent.isComposing) return;
     if (event.key === "Escape") {
       event.preventDefault();
+      event.stopPropagation();
       closeSearch();
       return;
     }
@@ -1210,7 +1222,7 @@ export default function Home({ initialWelcome = false, initialLanguage = "Python
 
     const focusable = Array.from(searchDialogRef.current?.querySelectorAll<HTMLElement>(
       'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    ) || []).filter((element) => !element.hasAttribute("hidden"));
+    ) || []).filter((element) => !element.closest("[hidden],[inert]") && element.getClientRects().length > 0);
     const first = focusable[0];
     const last = focusable.at(-1);
     if (!first || !last) return;
@@ -1237,7 +1249,7 @@ export default function Home({ initialWelcome = false, initialLanguage = "Python
     setActiveView(nextView);
     setOpenedViews((current) => current.includes(nextView) ? current : [...current, nextView]);
     if (fromSearch) {
-      closeSearch();
+      closeSearch("lesson");
       setSearchResult(null);
       setSearchStatus("");
     }
@@ -1271,12 +1283,16 @@ export default function Home({ initialWelcome = false, initialLanguage = "Python
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented) return;
+      if (event.defaultPrevented || event.isComposing) return;
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        if (document.querySelector('.code-viewer-dialog[aria-modal="true"]')) return;
         event.preventDefault();
         openSearch();
       }
-      if (event.key === "Escape" && searchOpen) closeSearch();
+      if (event.key === "Escape" && searchOpen) {
+        event.preventDefault();
+        closeSearch();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -1306,12 +1322,11 @@ export default function Home({ initialWelcome = false, initialLanguage = "Python
 
   useEffect(() => {
     if (!searchOpen) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const unlockScroll = lockBodyScroll();
     const frame = window.requestAnimationFrame(() => searchInputRef.current?.focus());
     return () => {
       window.cancelAnimationFrame(frame);
-      document.body.style.overflow = previousOverflow;
+      unlockScroll();
     };
   }, [searchOpen]);
 
@@ -1719,10 +1734,10 @@ export default function Home({ initialWelcome = false, initialLanguage = "Python
 
         <div className={`search-overlay ${searchOpen ? "open" : ""}`} hidden={!searchOpen} onMouseDown={(event) => { if (event.currentTarget === event.target) closeSearch(); }}>
           <div ref={searchDialogRef} className="search-dialog glass" role="dialog" aria-modal="true" aria-labelledby="global-search-title" onKeyDown={handleSearchDialogKeyDown}>
-            <div className="search-dialog-head"><div><b id="global-search-title">全站课程与 AI 搜索</b></div><button onClick={closeSearch} aria-label="关闭搜索">×</button></div>
-            <div className="search-box"><input ref={searchInputRef} aria-label="搜索课程和知识点" value={searchQuery} onChange={(event) => updateSearchQuery(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing) search(); }} placeholder="例如：循环、指针、异步编程…" /><button onClick={search} disabled={!searchQuery.trim() || searchBusy}>{searchBusy ? "分析中" : "AI 智能问答"}</button></div>
+            <div className="search-dialog-head"><div><b id="global-search-title">全站课程与 AI 搜索</b></div><button type="button" onClick={() => closeSearch()} aria-label="关闭搜索">×</button></div>
+            <div className="search-box"><input ref={searchInputRef} name="query" autoComplete="off" type="search" aria-label="搜索课程和知识点" value={searchQuery} onChange={(event) => updateSearchQuery(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing) search(); }} placeholder="例如：循环、指针、异步编程…" /><button onClick={search} disabled={!searchQuery.trim() || searchBusy}>{searchBusy ? "分析中" : "AI 智能问答"}</button></div>
             {searchQuery.trim() && <section className="course-search-results" aria-label="即时课程匹配">
-              <header><span>即时课程匹配</span><b>{courseMatches.length ? `${courseMatches.length} 个结果` : "暂无匹配"}</b></header>
+              <header><span>即时课程匹配</span><b role="status">{courseMatches.length ? `${courseMatches.length} 个结果` : "暂无匹配"}</b></header>
               {courseMatches.length > 0
                 ? <div>{courseMatches.map((item) =>
                     <button
@@ -1767,7 +1782,7 @@ export default function Home({ initialWelcome = false, initialLanguage = "Python
               </select>
             </label>
           </section>
-          {!showWelcome && activeView === "learn" && <div className="studio-reader-main" id="learn" aria-labelledby="workspace-tab-learn">
+          {!showWelcome && activeView === "learn" && <div className="studio-reader-main" id="learn" tabIndex={-1} aria-labelledby="workspace-tab-learn">
             <StudioLessonHeader lang={lang} topicIndex={selectedTopicIndex} />
             <DeepLesson lang={lang} topicIndex={selectedTopicIndex} onPractice={() => navigateToWorkspaceView("lab")} />
             <nav className="studio-chapter-pager" aria-label="章节翻页">

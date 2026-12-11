@@ -185,10 +185,10 @@ html[data-theme="dark"] .studio-home {
 .sh-languages { grid-area: languages; scroll-margin-top: 88px; }
 .sh-languages-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 9px; margin-top: 11px; }
 .sh-tint--python { --sh-tint: var(--sh-mint); }
-.sh-tint--c-cpp, .sh-tint--go { --sh-tint: var(--sh-lilac); }
+.sh-tint--c-cpp, .sh-tint--go, .sh-tint--kotlin { --sh-tint: var(--sh-lilac); }
 .sh-tint--typescript { --sh-tint: var(--sh-sky); }
 .sh-tint--javascript { --sh-tint: var(--sh-cream); }
-.sh-tint--java { --sh-tint: var(--sh-peach); }
+.sh-tint--java, .sh-tint--rust { --sh-tint: var(--sh-peach); }
 .sh-lang {
   display: flex;
   align-items: center;
@@ -224,6 +224,7 @@ html[data-theme="dark"] .studio-home {
 .sh-mark--java { --sh-mark-hi: #db506c; --sh-mark-lo: #c43c56; }
 .sh-mark--javascript { --sh-mark-hi: #ffdc7c; --sh-mark-lo: #f3b650; color: #613507; }
 .sh-mark--go { --sh-mark-hi: #289baa; --sh-mark-lo: #14677b; }
+.sh-mark--rust { --sh-mark-hi: #af5d3a; --sh-mark-lo: #8e4123; }
 .sh-progress-list .sh-mark { width: 28px; height: 28px; font-size: .68rem; }
 
 .sh-recommend { grid-area: recommend; }
@@ -247,7 +248,7 @@ html[data-theme="dark"] .studio-home {
 .sh-side { grid-area: side; display: grid; grid-template-rows: max-content minmax(0, 1fr); gap: var(--sh-gap); min-width: 0; }
 .sh-chart-header { display: flex; justify-content: space-between; gap: 8px; margin-top: 9px; color: var(--sh-muted); font-size: .81rem; }
 .sh-chart-header small { font-size: inherit; }
-.sh-chart { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); align-items: end; gap: 6px; padding: 3px 0 2px; text-align: center; }
+.sh-chart { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); align-items: end; gap: 6px; padding: 3px 0 2px; text-align: center; }
 .sh-chart > div { display: grid; justify-items: center; align-content: end; gap: 2px; color: var(--sh-muted); font-size: .71rem; line-height: 1.15; }
 .sh-chart i { display: block; min-width: 11px; width: 53%; max-width: 26px; border-radius: 4px 4px 1px 1px; background: linear-gradient(#8ae9bf, #35bd89); border: 1px solid #169a6c; }
 .sh-counts { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); margin: 13px 0 0; padding-top: 11px; border-top: 1px solid var(--sh-border); }

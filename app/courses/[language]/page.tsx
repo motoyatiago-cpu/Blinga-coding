@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { courseDefinitions, languageOrder } from "../../../data/course-content";
+import { getProjectPracticeLink } from "../../../data/project-languages";
 import AccountMenu from "../../account-menu";
 import { buildCourseUrl } from "../../course-links";
 import { studioCourseGroups } from "../../studio-course-groups";
@@ -18,6 +19,7 @@ export default async function CoursePage({ params }: { params: Promise<{ languag
   const course = courseBySlug.get(language);
   if (!course) notFound();
   const slug = course.slug;
+  const projectPractice = getProjectPracticeLink(slug);
 
   return <main className="course-page studio-course-page">
     <header className="studio-topbar">
@@ -28,7 +30,7 @@ export default async function CoursePage({ params }: { params: Promise<{ languag
           <a aria-current="page" href={`/courses/${slug}`}><StudioGlyph name="book" />课程目录</a>
           <a href={buildCourseUrl(course.queryName, 0, "map")}><StudioGlyph name="graph" />知识图谱</a>
           <a href={buildCourseUrl(course.queryName, 0, "lab")}><StudioGlyph name="terminal" />在线实训</a>
-          <a href={`/projects#${slug}`}>项目实战</a>
+          <a href={projectPractice.href}>{projectPractice.label}</a>
         </nav>
         <div className="studio-topbar-actions"><ThemeToggle /><AccountMenu showNotifications /></div>
       </div>

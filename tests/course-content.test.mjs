@@ -6,11 +6,11 @@ import ts from "typescript";
 
 import { loadCourseModule } from "./helpers/course-module.mjs";
 
-test("six courses expose 68 complete lessons without moving legacy indexes", async () => {
+test("eight courses expose 88 complete lessons without moving legacy indexes", async () => {
   const { courseDefinitions, validateCourseContent } = await loadCourseModule();
   assert.doesNotThrow(() => validateCourseContent());
-  assert.deepEqual(Object.keys(courseDefinitions), ["Python", "C/C++", "JavaScript", "Java", "TypeScript", "Go"]);
-  assert.equal(Object.values(courseDefinitions).reduce((sum, course) => sum + course.lessons.length, 0), 68);
+  assert.deepEqual(Object.keys(courseDefinitions), ["Python", "C/C++", "JavaScript", "Java", "TypeScript", "Go", "Rust", "Kotlin"]);
+  assert.equal(Object.values(courseDefinitions).reduce((sum, course) => sum + course.lessons.length, 0), 88);
 
   const expectedPrefixes = {
     Python: "python",
@@ -19,17 +19,21 @@ test("six courses expose 68 complete lessons without moving legacy indexes", asy
     Java: "java",
     TypeScript: "typescript",
     Go: "go",
+    Rust: "rust",
+    Kotlin: "kotlin",
   };
   for (const [language, course] of Object.entries(courseDefinitions)) {
-    const original = !["Go", "TypeScript"].includes(language);
-    assert.equal(course.lessons.length, original ? 12 : 10, language);
+    const lessonCount = ["Python", "C/C++", "JavaScript", "Java"].includes(language) ? 12 : 10;
+    assert.equal(course.lessons.length, lessonCount, language);
     assert.equal(
-      course.lessons.slice(0, 10).map((lesson) => lesson.id).join(","),
-      Array.from({ length: 10 }, (_, index) => `${expectedPrefixes[language]}-${String(index + 1).padStart(2, "0")}`).join(","),
+      course.lessons.map((lesson) => lesson.id).join(","),
+      Array.from({ length: lessonCount }, (_, index) => `${expectedPrefixes[language]}-${String(index + 1).padStart(2, "0")}`).join(","),
     );
     for (const lesson of course.lessons) {
-      assert.equal(lesson.objectives.length, 3);
+      assert.ok(lesson.objectives.length >= 3, lesson.id);
       assert.equal(lesson.concepts.length, 3);
+      assert.ok(lesson.explanation.length >= 2, lesson.id);
+      assert.ok(lesson.explanation.every((paragraph) => paragraph.trim().length >= 35), lesson.id);
       assert.equal(lesson.commonErrors.length, 3);
       assert.equal(lesson.exercises.map((exercise) => exercise.level).join(","), "初级,进阶,挑战");
       assert.equal(lesson.judge.expected, lesson.output);
@@ -58,12 +62,12 @@ test("source registry is traceable and pins Exercism revisions", async () => {
 
 test("legacy progress gains new language defaults without losing old indexes", () => {
   const { normalizeCourseTopics } = loadCourseModule();
-  const old = { Python: 9, "C/C++": 4, JavaScript: 6, Java: 2 };
+  const old = { Python: 9, "C/C++": 4, JavaScript: 6, Java: 2, TypeScript: 7, Go: 5 };
   const result = normalizeCourseTopics(old);
   for (const [language, index] of Object.entries(old)) assert.equal(result[language], index);
-  assert.equal(result.TypeScript, 0);
-  assert.equal(result.Go, 0);
-  assert.deepEqual(Object.keys(old), ["Python", "C/C++", "JavaScript", "Java"]);
+  assert.equal(result.Rust, 0);
+  assert.equal(result.Kotlin, 0);
+  assert.deepEqual(Object.keys(old), ["Python", "C/C++", "JavaScript", "Java", "TypeScript", "Go"]);
   const invalid = normalizeCourseTopics({ Python: 999, Go: -2, TypeScript: NaN, Java: "4" });
   assert.equal(invalid.Python, 11);
   assert.equal(invalid.Go, 0);

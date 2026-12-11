@@ -19,7 +19,7 @@ async function render(path) {
 }
 
 function textForHtml(text) {
-  return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#x27;");
 }
 
 test("the Bento homepage offers every real course and derives its totals from the curriculum", async () => {
@@ -57,6 +57,10 @@ test("the three-column reader renders the selected course's real data for every 
     assert.ok(html.includes(textForHtml(lesson.title)), lang);
     assert.ok(html.includes(textForHtml(lesson.objectives[0])), lang);
     assert.ok(html.includes(textForHtml(lesson.output.split("\n")[0])), lang);
+    assert.match(html, /<h3>示例执行过程与边界<\/h3>/);
+    for (const paragraph of lesson.explanation) {
+      assert.ok(html.includes(textForHtml(paragraph)), lesson.id);
+    }
     assert.match(html, /class="studio-reader-shortcuts"/, lang);
     for (const [index, exercise] of lesson.exercises.entries()) {
       assert.ok(html.includes(`href="#lesson-exercise-${index + 1}"`), lang);

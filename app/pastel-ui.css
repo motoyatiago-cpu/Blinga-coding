@@ -137,6 +137,8 @@ html[data-theme] .search-dialog.glass{
   background:var(--cozy-card);
   box-shadow:var(--cozy-shadow);
 }
+/* Reveal the menu immediately so its first item can receive keyboard focus. */
+.account-popover.open{transition-property:opacity,transform}
 html[data-theme] .search-box input{background:var(--ui-control);border-radius:13px}
 html[data-theme] .search-box button{border-radius:13px;background:var(--accent);color:#fff}
 

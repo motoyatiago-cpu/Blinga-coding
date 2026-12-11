@@ -40,7 +40,10 @@ test("keeps search modal focus contained and restores the opener", async () => {
   const page = await readFile(workspaceUrl, "utf8");
 
   assert.match(page, /searchReturnFocusRef\.current = document\.activeElement/);
-  assert.match(page, /searchReturnFocusRef\.current\?\.focus\(\)/);
+  assert.match(page, /document\.getElementById\("learn"\) : searchReturnFocusRef\.current/);
+  assert.match(page, /target\?\.isConnected && !target\.closest\("\[hidden\],\[inert\]"\)/);
+  assert.match(page, /closeSearch\("lesson"\)/);
+  assert.match(page, /event\.stopPropagation\(\)/);
   assert.match(page, /event\.key !== "Tab"/);
   assert.match(page, /last\.focus\(\)/);
   assert.match(page, /first\.focus\(\)/);

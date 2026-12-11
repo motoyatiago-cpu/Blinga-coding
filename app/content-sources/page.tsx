@@ -7,6 +7,7 @@ const usageLabels = {
   external_reading: "延伸阅读",
   coverage_audit: "覆盖核对",
 } as const;
+const lastUpdated = contentSources.reduce((latest, source) => source.retrievedAt > latest ? source.retrievedAt : latest, "");
 
 export default function ContentSourcesPage() {
   return <main className="content-sources-page studio-secondary-page studio-sources">
@@ -18,7 +19,7 @@ export default function ContentSourcesPage() {
       <header>
         <p className="studio-section-chip">开放课程</p>
         <h1>课程内容来源与许可证</h1>
-        <span>最后整理：2026-10-22</span>
+        <span>最后整理：{lastUpdated}</span>
       </header>
       <section>
         <h2>内容创作原则</h2>

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
 
-export function loadCourseModule() {
+export function loadCourseModule(entry = new URL("../../data/course-content/index.ts", import.meta.url)) {
   const cache = new Map();
   function load(url) {
     if (cache.has(url.href)) return cache.get(url.href);
@@ -20,5 +20,5 @@ export function loadCourseModule() {
     }, { filename: url.pathname });
     return record.exports;
   }
-  return load(new URL("../../data/course-content/index.ts", import.meta.url));
+  return load(entry);
 }

@@ -34,7 +34,7 @@ function Glyph({ name }: { name: IconName }) {
   return <svg className="sh-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{icons[name]}</svg>;
 }
 
-const langMarks: Record<Lang, string> = { Python: "Py", "C/C++": "C++", JavaScript: "JS", Java: "J", TypeScript: "TS", Go: "GO" };
+const langMarks: Record<Lang, string> = { Python: "Py", "C/C++": "C++", JavaScript: "JS", Java: "J", TypeScript: "TS", Go: "GO", Rust: "Rs", Kotlin: "Kt" };
 function LangMark({ lang }: { lang: Lang }) {
   return <span className={`sh-mark sh-mark--${courseDefinitions[lang].slug}`} aria-hidden="true">{lang === "Java" ?
     <svg viewBox="0 0 30 30" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M7 15h14v3a7 7 0 0 1-14 0zm14 1h2a2.5 2.5 0 0 1-2 5M6 25h17m-10-13c-4-4 7-4 3-10m1 11c0-3 5-3 4-6" /></svg>

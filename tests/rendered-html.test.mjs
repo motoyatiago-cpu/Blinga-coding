@@ -3,6 +3,13 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { loadCourseModule } from "./helpers/course-module.mjs";
 
+const extendedLanguages = [
+  ["typescript", "TypeScript", 101],
+  ["go", "Go", 107],
+  ["rust", "Rust", 108],
+  ["kotlin", "Kotlin", 111],
+];
+
 async function readLayout() {
   const sources = await Promise.all(["layout.tsx", "site-effects.tsx"].map((file) => readFile(new URL(`../app/${file}`, import.meta.url), "utf8")));
   return sources.join("\n");
@@ -51,13 +58,17 @@ test("server-renders the Bento homepage separately from the lesson workspace", a
 });
 
 test("new language catalogs expose all ten lessons and cross-language links", async () => {
-  for (const [slug, name, lastTopic] of [["typescript", "TypeScript", "类型安全实战与测试"], ["go", "Go", "表驱动测试"]]) {
+  const { courseDefinitions } = loadCourseModule();
+  for (const [slug, name] of extendedLanguages) {
     const response = await render(`/courses/${slug}`);
     assert.equal(response.status, 200);
     const html = await response.text();
     assert.ok(html.replace(/<!--.*?-->/g, "").includes(`${name} 分级课程`));
-    assert.ok(html.includes(lastTopic));
-    assert.ok(html.includes(`lang=${name}&amp;topic=10#learn`));
+    courseDefinitions[name].lessons.forEach((lesson, index) => {
+      const title = lesson.title.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#x27;");
+      assert.ok(html.includes(title), lesson.id);
+      assert.ok(html.includes(`lang=${name}&amp;topic=${index + 1}#learn`), lesson.id);
+    });
     assert.match(html, /\/courses\/python/);
     assert.doesNotMatch(html, /新增内容顺延到第八至十节/);
   }
@@ -74,6 +85,8 @@ test("expanded catalogs expose appended lessons without changing existing course
   assert.match(workspace, /id="mobile-language-select"/);
   assert.match(workspace, /<option[^>]*>TypeScript<\/option>/);
   assert.match(workspace, /<option[^>]*>Go<\/option>/);
+  assert.match(workspace, /<option[^>]*>Rust<\/option>/);
+  assert.match(workspace, /<option[^>]*>Kotlin<\/option>/);
 });
 
 test("unknown and prototype-named course routes return 404 without rendering a different language", async () => {
@@ -86,9 +99,8 @@ test("unknown and prototype-named course routes return 404 without rendering a d
 });
 
 test("catalog workspace shortcuts retain the selected course language", async () => {
-  for (const language of ["typescript", "go"]) {
-    const html = await (await render(`/courses/${language}`)).text();
-    const name = language === "go" ? "Go" : "TypeScript";
+  for (const [slug, name] of extendedLanguages) {
+    const html = await (await render(`/courses/${slug}`)).text();
     assert.ok(html.includes(`lang=${name}&amp;topic=1#map`));
     assert.ok(html.includes(`lang=${name}&amp;topic=1#lab`));
   }
@@ -97,7 +109,7 @@ test("catalog workspace shortcuts retain the selected course language", async ()
 test("new languages reach the existing judge adapter with isolated submissions", async (t) => {
   const { default: worker } = await import(new URL("../dist/server/index.js", import.meta.url).href);
   const { courseDefinitions } = loadCourseModule();
-  for (const [language, languageId] of [["TypeScript", 101], ["Go", 107]]) {
+  for (const [, language, languageId] of extendedLanguages) {
     const lesson = courseDefinitions[language].lessons[9];
     let called = false;
     const mocked = t.mock.method(globalThis, "fetch", async (url, init) => {
@@ -206,8 +218,9 @@ test("provides a reversible sandbox focus mode", async () => {
   assert.match(page, /const \[requestedFocusMode, setFocusMode\] = useState\(false\)/);
   assert.match(page, /const focusMode = active && requestedFocusMode/);
   assert.match(page, /active=\{activeView === "lab" && !showWelcome\}/);
-  assert.match(page, /document\.body\.style\.overflow = "hidden"/);
-  assert.match(page, /event\.key === "Escape"/);
+  assert.match(page, /if \(!focusMode\) return;\s*const unlockScroll = lockBodyScroll\(\)/);
+  assert.match(page, /event\.key === "Escape" && !event\.defaultPrevented && !event\.isComposing/);
+  assert.match(page, /unlockScroll\(\);\s*window\.removeEventListener\("keydown", exitOnEscape\)/);
   assert.match(page, /aria-pressed=\{focusMode\}/);
   assert.match(css, /\.studio-lab--focus\s*\{\s*position:\s*fixed/);
   assert.match(css, /\.studio-lab--focus :is\(\.studio-lab-hero,\.studio-lab-problem,\.studio-lab-history\)\s*\{\s*display:\s*none/);

@@ -1,6 +1,5 @@
-export const PROJECT_LANGUAGE_SLUGS = ["python", "c-cpp", "javascript", "java"] as const;
-
-export type ProjectLanguageSlug = typeof PROJECT_LANGUAGE_SLUGS[number];
+import type { ProjectLanguageSlug } from "./project-languages";
+export { PROJECT_LANGUAGE_SLUGS, isProjectLanguage, type ProjectLanguageSlug } from "./project-languages";
 export type ProjectDifficulty = "入门" | "进阶";
 export type ProjectProgressStatus = "not_started" | "in_progress" | "completed";
 
@@ -163,10 +162,6 @@ export function getProjectBlueprint(language: string, project: string): ProjectB
 
 export function getProjectsForLanguage(language: ProjectLanguageSlug): ProjectBlueprint[] {
   return PROJECT_BLUEPRINTS.filter((project) => project.language === language);
-}
-
-export function isProjectLanguage(value: string): value is ProjectLanguageSlug {
-  return (PROJECT_LANGUAGE_SLUGS as readonly string[]).includes(value);
 }
 
 export function emptyMilestoneProgress(project: ProjectBlueprint): Record<string, ProjectProgressStatus> {

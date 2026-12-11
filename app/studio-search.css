@@ -1,0 +1,21 @@
+/* Search is modal, including over the lab's focus mode, the pet and AI panel. */
+.studio-workspace .search-overlay { z-index: 300; }
+.studio-workspace .search-dialog {
+  max-height: 78dvh;
+  overscroll-behavior: contain;
+}
+.studio-workspace .search-dialog-head button {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 11px;
+}
+.studio-workspace .search-box > :is(input,button) { min-height: 44px; }
+html[data-theme] .studio-workspace .course-search-results button:focus-visible {
+  outline: 2px solid var(--purple);
+  outline-offset: -3px;
+}
+@media (max-width: 650px) {
+  .studio-workspace .search-overlay { padding-top: max(12px, env(safe-area-inset-top)); }
+  .studio-workspace .search-dialog { max-height: calc(100dvh - 34px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  .studio-workspace .search-box input { font-size: 1rem; }
+}

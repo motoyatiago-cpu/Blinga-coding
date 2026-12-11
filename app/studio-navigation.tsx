@@ -1,6 +1,6 @@
 "use client";
 
-import type { MouseEvent, Ref } from "react";
+import { useEffect, useRef, type MouseEvent, type Ref } from "react";
 import AccountMenu from "./account-menu";
 import ThemeToggle from "./theme-toggle";
 import { buildCourseUrl } from "./course-links";
@@ -34,6 +34,29 @@ export default function StudioNavigation({ lang, topicIndex, current, onView, on
   onView: (view: StudioView) => void; onSearch: () => void;
   searchRef: Ref<HTMLButtonElement>; inert: boolean;
 }) {
+  const navRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav = navRef.current;
+    const active = nav?.querySelector<HTMLAnchorElement>('a[aria-current="page"]');
+    if (!nav || !active) return;
+
+    function revealActive() {
+      if (!nav || !active || nav.scrollWidth <= nav.clientWidth) return;
+      const rail = nav.getBoundingClientRect();
+      const link = active.getBoundingClientRect();
+      const inset = 4;
+      const before = link.left - rail.left - inset;
+      const after = link.right - rail.right + inset;
+      // Move only the horizontal navigation, not the page or course heading.
+      if (before < 0) nav.scrollLeft += before;
+      else if (after > 0) nav.scrollLeft += after;
+    }
+    revealActive();
+    const observer = new ResizeObserver(revealActive);
+    observer.observe(nav);
+    return () => observer.disconnect();
+  }, [current]);
+
   function select(event: MouseEvent<HTMLAnchorElement>, view: StudioView) {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
     event.preventDefault();
@@ -41,8 +64,8 @@ export default function StudioNavigation({ lang, topicIndex, current, onView, on
   }
   return <header className="studio-topbar" inert={inert || undefined} aria-hidden={inert || undefined}>
     <div className="studio-topbar-inner">
-      <a className="studio-brand" href="/home"><span><StudioGlyph name="code" /></span>BlingaCoding</a>
-      <nav className="studio-primary-nav" aria-label="站点导航">
+      <a className="studio-brand" href="/home"><span><StudioGlyph name="code" /></span><b className="studio-brand-name">BlingaCoding</b></a>
+      <nav className="studio-primary-nav" aria-label="站点导航" ref={navRef}>
         <a href="/home" aria-current={current === "home" ? "page" : undefined}><StudioGlyph name="home" />首页</a>
         {views.map(({ id, label, icon }) => <a key={id} id={`workspace-tab-${id}`} href={buildCourseUrl(lang, topicIndex, id)} onClick={(event) => select(event, id)} aria-current={current === id ? "page" : undefined}><StudioGlyph name={icon} />{label}</a>)}
         <a href="/projects">项目</a>

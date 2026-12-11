@@ -59,6 +59,13 @@ Each repository's MIT license is available from its `LICENSE` file.
 - Java 17 Stream 与 Optional：https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/stream/package-summary.html 、https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Optional.html ，Oracle 参考资料，仅核对 API 行为，不复制正文。
 - C++ Lambda 与 optional 的 cppreference 链接仍只作为外部延伸阅读，不导入任何正文、表格或代码。
 
+## 2026-12-11 Rust 与 Kotlin
+
+新增 Rust 和 Kotlin 各 10 节。正文、代码与练习均独立编写，沿用项目 MIT；下列资料仅用于事实核对，不导入或翻译正文、示例或课程结构。逐课来源见 `data/course-content/rust.ts` 和 `data/course-content/kotlin.ts`。
+
+- [The Rust Programming Language](https://doc.rust-lang.org/book/)：Rust 项目及文档贡献者，[MIT](https://github.com/rust-lang/book/blob/main/LICENSE-MIT) 或 [Apache-2.0](https://github.com/rust-lang/book/blob/main/LICENSE-APACHE)。参考官网在线版，课程示例以 Rust 1.85.0 为目标。
+- [Kotlin 官方文档](https://kotlinlang.org/docs/basic-syntax.html)：JetBrains 及文档贡献者，[Apache-2.0](https://github.com/JetBrains/kotlin-web-site/blob/master/LICENSE)。课程示例限定 Kotlin/JVM 2.1.10 可用的语法及标准库功能。
+
 ## Sources intentionally not used
 
 No content was imported from W3Schools, GeeksforGeeks, Programiz, 菜鸟教程, CSDN, 博客园, 知乎, OpenStax, paid courses, books, video transcripts, search result pages, or repositories with unclear licensing.

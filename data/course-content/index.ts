@@ -1,4 +1,7 @@
 import { languageOrder, type Lang } from "../languages";
+import { existingExplanations } from "./explanations";
+import { kotlinSeeds, kotlinSources } from "./kotlin";
+import { rustSeeds, rustSources } from "./rust";
 export { languageOrder, type Lang } from "../languages";
 
 export type SourceUsage = "fact_reference" | "external_reading" | "coverage_audit";
@@ -51,6 +54,7 @@ export type CourseLesson = Course & {
   prerequisites: string[];
   mentalModel: string;
   concepts: Array<{ title: string; text: string }>;
+  explanation: string[];
   steps: string[];
   commonErrors: Array<{ title: string; symptom: string; fix: string }>;
   debugging: string[];
@@ -65,7 +69,7 @@ export type CourseLesson = Course & {
 };
 
 export type CourseDefinition = {
-  slug: "python" | "c-cpp" | "javascript" | "java" | "typescript" | "go";
+  slug: "python" | "c-cpp" | "javascript" | "java" | "typescript" | "go" | "rust" | "kotlin";
   name: Lang;
   queryName: Lang;
   icon: string;
@@ -305,7 +309,9 @@ for (const [id, parentId, sourceName, sourceUrl, sourceRevision] of [["python-it
   contentSources.push({ ...parent, id, sourceName, sourceUrl, sourceRevision, retrievedAt: "2026-10-22" });
 }
 
-type LessonSeed = {
+contentSources.push(...rustSources, ...kotlinSources);
+
+export type LessonSeed = {
   id: string;
   topic: string;
   title: string;
@@ -315,6 +321,8 @@ type LessonSeed = {
   output: string;
   mentalModel: string;
   concepts: [string, string, string];
+  conceptTitles?: [string, string, string];
+  explanation?: string[];
   errors: [string, string, string];
   sourceRefs: string[];
   version: string;
@@ -335,12 +343,14 @@ const icons: Record<Lang, { icon: string; color: string }> = {
   Java: { icon: "Jv", color: "#ff9677" },
   TypeScript: { icon: "TS", color: "#78b9ed" },
   Go: { icon: "Go", color: "#6dd6dd" },
+  Rust: { icon: "Rs", color: "#ff9677" },
+  Kotlin: { icon: "Kt", color: "#9ca8ff" },
 };
 
 function makeLesson(language: Lang, index: number, seed: LessonSeed): CourseLesson {
   const visual = icons[language];
   const concepts = seed.concepts.map((text, conceptIndex) => ({
-    title: ["执行规则", "数据变化", "边界意识"][conceptIndex],
+    title: seed.conceptTitles?.[conceptIndex] ?? ["执行规则", "数据变化", "边界意识"][conceptIndex],
     text,
   }));
   return {
@@ -361,6 +371,7 @@ function makeLesson(language: Lang, index: number, seed: LessonSeed): CourseLess
     prerequisites: seed.prerequisites ?? (index === 0 ? ["会使用键盘与浏览器", "不要求编程经验"] : ["完成上一节或具备等价知识", "能运行并修改一个短程序"]),
     mentalModel: seed.mentalModel,
     concepts,
+    explanation: seed.explanation ?? existingExplanations[seed.id] ?? [],
     steps: seed.steps ?? ["确认输入数据及其类型", "沿执行顺序观察状态变化", "将实际输出与预期输出逐行比较"],
     commonErrors: seed.errors.map((error, errorIndex) => ({
       title: ["语义误解", "边界遗漏", "验证不足"][errorIndex],
@@ -2555,6 +2566,8 @@ export const courseDefinitions: Record<Lang, CourseDefinition> = {
   Java: buildCourse("Java", "java", "以静态类型、集合、对象模型和并发基础构建可靠 Java 程序。", javaSeeds),
   TypeScript: buildCourse("TypeScript", "typescript", "从 JavaScript 走向类型安全：收窄、泛型、接口契约、异步数据与边界验证。", typescriptSeeds),
   Go: buildCourse("Go", "go", "从编译运行到切片、接口、错误处理与并发通信，建立可测试的 Go 编程基础。", goSeeds),
+  Rust: buildCourse("Rust", "rust", "从编译运行走向所有权、借用、错误处理与迭代器，掌握 Rust 的可靠编程基础。", rustSeeds),
+  Kotlin: buildCourse("Kotlin", "kotlin", "从 JVM 程序入门，学习空安全、集合、数据类、接口和高阶函数。", kotlinSeeds),
 };
 
 /** Older saved progress lacks new language keys. Fill them without shifting any lesson. */
@@ -2632,7 +2645,7 @@ export function validateCourseContent(): void {
     for (const lesson of course.lessons) {
       if (lessonIds.has(lesson.id)) throw new Error(`课程 ID 重复：${lesson.id}`);
       lessonIds.add(lesson.id);
-      if (!lesson.objectives.length || !lesson.prerequisites.length || lesson.concepts.length < 3 || lesson.commonErrors.length < 3) {
+      if (!lesson.objectives.length || !lesson.prerequisites.length || lesson.concepts.length < 3 || lesson.commonErrors.length < 3 || lesson.explanation.length < 2 || lesson.explanation.some((paragraph) => !paragraph.trim())) {
         throw new Error(`课程结构不完整：${lesson.id}`);
       }
       if (lesson.exercises.map((exercise) => exercise.level).join(",") !== "初级,进阶,挑战") {

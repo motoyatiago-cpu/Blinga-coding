@@ -48,7 +48,7 @@ type KnowledgeData = {
 };
 
 type KnowledgeNode = Node<KnowledgeData, "knowledge">;
-type GraphSnapshot = { nodes: KnowledgeNode[]; edges: Edge[]; selectedId: string | null };
+type GraphSnapshot = { nodes: KnowledgeNode[]; edges: Edge[] };
 const branchColors = ["#f88ea9", "#77b9f7", "#5dd7ab", "#f5c057", "#aa93eb"];
 
 const starterNodes: KnowledgeNode[] = [
@@ -67,7 +67,7 @@ const starterEdges: Edge[] = [
 ].map(([source, target]) => ({ id: `${source}-${target}`, source, target, animated: true }));
 
 function seedGraph(lesson: CourseLesson): GraphSnapshot {
-  if (lesson.id === "python-04") return { nodes: starterNodes, edges: starterEdges, selectedId: "root" };
+  if (lesson.id === "python-04") return { nodes: starterNodes, edges: starterEdges };
   const branches = [
     ...lesson.concepts.slice(0, 3),
     ...(lesson.debugging[0] ? [{ title: "调试方法", text: lesson.debugging[0] }] : []),
@@ -75,7 +75,6 @@ function seedGraph(lesson: CourseLesson): GraphSnapshot {
   ];
   const slots = [{x: 40, y: 20}, {x: 735, y: 20}, {x: 30, y: 220}, {x: 745, y: 220}, {x: 385, y: 352}];
   return {
-    selectedId: "root",
     nodes: [
       { id: "root", type: "knowledge", position: {x: 385, y: 133}, data: { title: lesson.topic, description: lesson.mentalModel, color: "#aa93eb", depth: 0 } },
       ...branches.map((concept, index): KnowledgeNode => ({
@@ -142,9 +141,11 @@ function KnowledgeGraph({ lesson, code, lang, topicIndex, onPractice, loadSnapsh
   const [nodes, setNodes, onNodesChange] = useNodesState<KnowledgeNode>(initial.nodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initial.edges);
   const [busy, setBusy] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>(initial.selectedId);
   const [practiceHint, setPracticeHint] = useState(true);
-  useEffect(() => { saveSnapshot({ nodes, edges, selectedId }); }, [nodes, edges, selectedId, saveSnapshot]);
+  const selectedNodes = nodes.filter((node) => node.selected);
+  const selectedNode = selectedNodes.length === 1 ? selectedNodes[0] : undefined;
+  const selectedTitle = selectedNode?.data.title.trim();
+  useEffect(() => { saveSnapshot({ nodes, edges }); }, [nodes, edges, saveSnapshot]);
 
   const displayEdges = useMemo(() => {
     const colors = new Map(nodes.map((node) => [node.id, node.data.color]));
@@ -157,7 +158,6 @@ function KnowledgeGraph({ lesson, code, lang, topicIndex, onPractice, loadSnapsh
   const removeNode = useCallback((id: string) => {
     setNodes((current) => current.filter((node) => node.id !== id));
     setEdges((current) => current.filter((edge) => edge.source !== id && edge.target !== id));
-    setSelectedId((current) => current === id ? null : current);
   }, [setEdges, setNodes]);
   const onConnect = useCallback((connection: Connection) => {
     setEdges((current) => addEdge({ ...connection, animated: true }, current));
@@ -165,21 +165,22 @@ function KnowledgeGraph({ lesson, code, lang, topicIndex, onPractice, loadSnapsh
 
   function addKnowledgeNode() {
     const id = crypto.randomUUID();
-    const parent = nodes.find((node) => node.id === selectedId) ?? nodes.find((node) => node.data.depth === 0) ?? nodes[0];
-    setNodes((current) => [...current, {
+    const parent = selectedNode ?? nodes.find((node) => node.data.depth === 0) ?? nodes[0];
+    setNodes((current) => [...current.map((node) => node.selected ? { ...node, selected: false } : node), {
       id,
       type: "knowledge",
+      selected: true,
       position: { x: 600 + Math.random() * 240, y: 120 + Math.random() * 300 },
       data: { title: "新知识点", description: "双击文字开始编辑", color: "#58e6ba", depth: 2 },
     }]);
     if (parent) setEdges((current) => [...current, { id: `${parent.id}-${id}`, source: parent.id, target: id, animated: true }]);
-    setSelectedId(id);
   }
 
   async function generateGraph(expand = false) {
+    if (expand && !selectedTitle) return;
     setBusy(true);
     try {
-      const focus = expand && selectedId ? nodes.find((node) => node.id === selectedId)?.data.title : "";
+      const focus = expand ? selectedTitle : "";
       const response = await fetch("/api/ai", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -198,6 +199,7 @@ function KnowledgeGraph({ lesson, code, lang, topicIndex, onPractice, loadSnapsh
         return {
           id: item.id || `ai-${index}`,
           type: "knowledge",
+          selected: index === 0,
           position: { x: depth * 360 + 60, y: depth === 0 ? 220 : 40 + (laneIndex % 6) * 145 },
           data: { title: item.title, description: item.description, color: item.color || (depth === 0 ? "#58e6ba" : "#9ca8ff"), depth },
         };
@@ -211,7 +213,6 @@ function KnowledgeGraph({ lesson, code, lang, topicIndex, onPractice, loadSnapsh
       });
       setNodes(normalized);
       setEdges(nextEdges);
-      setSelectedId(rootId);
     } catch (error) {
       alert(error instanceof Error ? error.message : "AI 图谱生成失败");
     } finally {
@@ -235,7 +236,7 @@ function KnowledgeGraph({ lesson, code, lang, topicIndex, onPractice, loadSnapsh
         <div><p>{lang} / 第 {String(topicIndex + 1).padStart(2, "0")} 节</p><h1 id="studio-graph-title"><StudioGlyph name="graph" />{lesson.topic} · 知识图谱</h1></div>
         <div className="studio-graph-tools">
           <button onClick={addKnowledgeNode}>新增节点</button>
-          <button onClick={() => generateGraph(true)} disabled={busy || !selectedId}>扩写选中</button>
+          <button onClick={() => generateGraph(true)} disabled={busy || !selectedTitle}>扩写选中</button>
           <button data-primary onClick={() => generateGraph()} disabled={busy}>{busy ? "生成中…" : "AI 生成"}</button>
           <button onClick={exportGraph}>导出图谱</button>
           <GraphDocumentExport />
@@ -250,8 +251,6 @@ function KnowledgeGraph({ lesson, code, lang, topicIndex, onPractice, loadSnapsh
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
             onConnect={onConnect}
-            onNodeClick={(_, node) => setSelectedId(node.id)}
-            onNodesDelete={(deleted) => setSelectedId((id) => deleted.some((node) => node.id === id) ? null : id)}
             fitView
             fitViewOptions={{ padding: 0.17, maxZoom: 1.06 }}
             onlyRenderVisibleElements

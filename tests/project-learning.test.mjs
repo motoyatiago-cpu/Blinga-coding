@@ -1,23 +1,15 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import ts from "typescript";
+import { loadCourseModule } from "./helpers/course-module.mjs";
 
 async function source(path) {
   return readFile(new URL(path, import.meta.url), "utf8");
 }
 
-async function importTypescript(path) {
-  const input = await source(path);
-  const { outputText } = ts.transpileModule(input, {
-    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-  });
-  return import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
-}
-
-test("defines two concise project blueprints and one runnable example for every course language", async () => {
-  const data = await importTypescript("../data/project-blueprints.ts");
-  assert.deepEqual(data.PROJECT_LANGUAGE_SLUGS, ["python", "c-cpp", "javascript", "java"]);
+test("defines two concise project blueprints and one runnable example for every project language", () => {
+  const data = loadCourseModule(new URL("../data/project-blueprints.ts", import.meta.url));
+  assert.deepEqual(Array.from(data.PROJECT_LANGUAGE_SLUGS), ["python", "c-cpp", "javascript", "java"]);
   assert.equal(data.PROJECT_BLUEPRINTS.length, 8);
 
   for (const language of data.PROJECT_LANGUAGE_SLUGS) {
@@ -31,6 +23,18 @@ test("defines two concise project blueprints and one runnable example for every 
       assert.ok(project.milestones.every((milestone) => milestone.topicIndex >= 0 && milestone.topicIndex <= 6));
       assert.equal(new Set(project.milestones.map((milestone) => milestone.id)).size, project.milestones.length);
     }
+  }
+});
+
+test("course project links only target rendered language anchors", () => {
+  const data = loadCourseModule(new URL("../data/project-languages.ts", import.meta.url));
+  for (const slug of data.PROJECT_LANGUAGE_SLUGS) {
+    assert.equal(data.getProjectPracticeLink(slug).href, `/projects#${slug}`);
+    assert.equal(data.getProjectPracticeLink(slug).label, "项目实战");
+  }
+  for (const slug of ["typescript", "go"]) {
+    assert.equal(data.getProjectPracticeLink(slug).href, "/projects");
+    assert.equal(data.getProjectPracticeLink(slug).label, "浏览项目实战");
   }
 });
 
@@ -53,7 +57,8 @@ test("catalog and detail routes are server-first with a focused interactive work
   assert.match(workflow, /auth === "guest"/);
   assert.match(workflow, /disabled=\{auth !== "authenticated"/);
   assert.match(workflow, /aria-live="polite"/);
-  assert.match(course, /href=\{`\/projects#\$\{slug\}`\}>项目实战/);
+  assert.match(course, /getProjectPracticeLink\(slug\)/);
+  assert.match(course, /href=\{projectPractice\.href\}>\{projectPractice\.label\}/);
   assert.match(css, /min-height:44px/);
   assert.match(css, /prefers-reduced-motion:reduce/);
   assert.match(css, /@media \(max-width:560px\)/);
