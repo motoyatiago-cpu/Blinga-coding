@@ -4,7 +4,7 @@
 .studio-graph-head h1 { display: flex; align-items: center; gap: .6rem; margin: 0; font-size: clamp(1.35rem,2.05vw,2.05rem); font-weight: 850; letter-spacing: -.035em; overflow-wrap: anywhere; }
 .studio-graph-head h1 svg { flex: none; width: 1.2em; height: 1.2em; color: var(--purple); }
 .studio-graph-tools { display: flex; flex-wrap: wrap; gap: 6px; }
-.studio-graph :is(.studio-graph-tools,.studio-graph-hint) button {
+.studio-graph :is(.studio-graph-tools,.studio-graph-hint) :is(button,a) {
   padding: 0 12px;
   min-height: 44px;
   border: 1px solid var(--line);
@@ -14,9 +14,10 @@
   font-weight: 700;
   font-size: .84rem;
 }
+.studio-graph-tools > a { display: inline-flex; align-items: center; text-decoration: none; scroll-margin-top: 82px; }
 .studio-graph :is(.studio-graph-tools,.studio-graph-hint) button[data-primary] { border-color: transparent; background: var(--studio-coral); color: var(--studio-coral-ink); }
 .studio-graph :is(.studio-graph-tools,.studio-graph-hint) button:disabled { opacity: .55; cursor: not-allowed; }
-.studio-graph :is(.studio-graph-tools,.studio-graph-hint) button:hover:not(:disabled) { filter: brightness(.94); }
+.studio-graph :is(.studio-graph-tools,.studio-graph-hint) :is(button,a):hover:not(:disabled) { filter: brightness(.94); }
 html[data-theme] .studio-graph-canvas.graph-shell {
   position: relative;
   height: clamp(440px, 66dvh, 730px);

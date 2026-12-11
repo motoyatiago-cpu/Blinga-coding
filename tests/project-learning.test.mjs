@@ -43,7 +43,7 @@ test("catalog and detail routes are server-first with a focused interactive work
     source("../app/projects/page.tsx"),
     source("../app/projects/[language]/[project]/page.tsx"),
     source("../app/projects/project-workflow.tsx"),
-    source("../app/courses/[language]/page.tsx"),
+    source("../app/studio-reading.tsx"),
     source("../app/projects/projects.css"),
   ]);
 
@@ -57,8 +57,8 @@ test("catalog and detail routes are server-first with a focused interactive work
   assert.match(workflow, /auth === "guest"/);
   assert.match(workflow, /disabled=\{auth !== "authenticated"/);
   assert.match(workflow, /aria-live="polite"/);
-  assert.match(course, /getProjectPracticeLink\(slug\)/);
-  assert.match(course, /href=\{projectPractice\.href\}>\{projectPractice\.label\}/);
+  assert.match(course, /getProjectPracticeLink\(course\.slug\)/);
+  assert.match(course, /href=\{projectPractice\.href\}>[^\n]+\{projectPractice\.label\}/);
   assert.match(css, /min-height:44px/);
   assert.match(css, /prefers-reduced-motion:reduce/);
   assert.match(css, /@media \(max-width:560px\)/);

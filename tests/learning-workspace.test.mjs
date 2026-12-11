@@ -9,10 +9,12 @@ const cssUrl = new URL("../app/globals.css", import.meta.url);
 
 test("provides deep-linked learning workspace views and lazy heavy panels", async () => {
   const page = await readFile(workspaceUrl, "utf8");
-  const nav = await readFile(new URL("../app/studio-navigation.tsx", import.meta.url), "utf8");
+  const reader = await readFile(new URL("../app/studio-reading.tsx", import.meta.url), "utf8");
 
   assert.match(page, /type WorkspaceView = "learn" \| "lab" \| "map" \| "notes"/);
-  assert.match(nav, /href=\{buildCourseUrl\(lang, topicIndex, id\)\}/);
+  assert.match(reader, /href=\{buildCourseUrl\(lang, topicIndex, "map"\)\}/);
+  assert.match(page, /onMap=\{\(\) => navigateToWorkspaceView\("map"\)\}/);
+  assert.doesNotMatch(page, /aria-labelledby="workspace-tab-/);
   assert.match(page, /workspaceViewFromHash\(window\.location\.hash\)/);
   assert.match(page, /openedViews\.includes\("map"\) && <DynamicKnowledgeGraph/);
   assert.match(page, /openedViews\.includes\("lab"\) && <StableSandbox/);

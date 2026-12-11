@@ -29,7 +29,8 @@ import {
   type CSSProperties,
 } from "react";
 import type { CourseLesson, Lang } from "../data/course-content";
-import { StudioGlyph } from "./studio-navigation";
+import { buildCourseUrl } from "./course-links";
+import { followStudioViewLink, StudioGlyph } from "./studio-navigation";
 import "./studio-graph.css";
 
 export type KnowledgeGraphProps = {
@@ -38,6 +39,7 @@ export type KnowledgeGraphProps = {
   lang: Lang;
   topicIndex: number;
   onPractice: () => void;
+  onBack: () => void;
 };
 
 type KnowledgeData = {
@@ -133,7 +135,7 @@ function KnowledgeCard({ id, data, selected }: NodeProps<KnowledgeNode>) {
 
 const nodeTypes = { knowledge: KnowledgeCard };
 
-function KnowledgeGraph({ lesson, code, lang, topicIndex, onPractice, loadSnapshot, saveSnapshot }: KnowledgeGraphProps & {
+function KnowledgeGraph({ lesson, code, lang, topicIndex, onPractice, onBack, loadSnapshot, saveSnapshot }: KnowledgeGraphProps & {
   loadSnapshot: () => GraphSnapshot | undefined;
   saveSnapshot: (snapshot: GraphSnapshot) => void;
 }) {
@@ -235,6 +237,7 @@ function KnowledgeGraph({ lesson, code, lang, topicIndex, onPractice, loadSnapsh
       <header className="studio-graph-head">
         <div><p>{lang} / 第 {String(topicIndex + 1).padStart(2, "0")} 节</p><h1 id="studio-graph-title"><StudioGlyph name="graph" />{lesson.topic} · 知识图谱</h1></div>
         <div className="studio-graph-tools">
+          <a href={buildCourseUrl(lang, topicIndex)} onClick={(event) => followStudioViewLink(event, onBack)}>返回课程</a>
           <button onClick={addKnowledgeNode}>新增节点</button>
           <button onClick={() => generateGraph(true)} disabled={busy || !selectedTitle}>扩写选中</button>
           <button data-primary onClick={() => generateGraph()} disabled={busy}>{busy ? "生成中…" : "AI 生成"}</button>

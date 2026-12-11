@@ -98,11 +98,17 @@ test("unknown and prototype-named course routes return 404 without rendering a d
   }
 });
 
-test("catalog workspace shortcuts retain the selected course language", async () => {
+test("workspace and catalog headers keep utilities without the primary navigation links", async () => {
   for (const [slug, name] of extendedLanguages) {
-    const html = await (await render(`/courses/${slug}`)).text();
-    assert.ok(html.includes(`lang=${name}&amp;topic=1#map`));
-    assert.ok(html.includes(`lang=${name}&amp;topic=1#lab`));
+    for (const path of [`/courses/${slug}`, `/home?lang=${name}&topic=2`]) {
+      const html = await (await render(path)).text();
+      const header = html.match(/<header class="studio-topbar"[^>]*>[\s\S]*?<\/header>/)?.[0];
+      assert.ok(header, path);
+      assert.match(header, /class="studio-brand" href="\/home"/);
+      assert.match(header, /class="[^"]*theme-toggle/);
+      assert.doesNotMatch(header, /studio-primary-nav|href="[^"]*#(?:map|lab|notes)"|href="\/(?:review|projects|forum)"/);
+      if (path.startsWith("/home")) assert.match(header, /class="studio-search search-trigger"/);
+    }
   }
 });
 
@@ -823,7 +829,8 @@ test("adds a persistent light and dark theme without recoloring code tools", asy
   assert.match(themeCss, /Code, terminal and source-viewer surfaces deliberately remain dark/);
   assert.match(themeCss, /:is\(\.code-example,\.sandbox,\.run-history,\.code-viewer-dialog/);
   assert.match(page, /<StudioNavigation /);
-  for (const source of [nav, coursePage, profile, forum, login, register]) {
+  assert.match(coursePage, /<StudioNavigation \/>/);
+  for (const source of [nav, profile, forum, login, register]) {
     assert.match(source, /<ThemeToggle/);
   }
 });

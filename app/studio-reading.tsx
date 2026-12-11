@@ -7,6 +7,7 @@ import { getProjectPracticeLink } from "../data/project-languages";
 import { requestExistingAiAssistant } from "./ai-assistant-events";
 import { buildCourseUrl } from "./course-links";
 import { studioCourseGroups } from "./studio-course-groups";
+import { followStudioViewLink, StudioGlyph } from "./studio-navigation";
 import "./studio-reading.css";
 
 type ReaderIconName = "book" | "goal" | "check" | "play" | "code" | "chip" | "layers" | "link" | "bulb" | "copy" | "cap" | "feather" | "chevron" | "circle" | "chevron-left" | "spark";
@@ -134,7 +135,7 @@ export function StudioLessonHeader({ lang, topicIndex }: ReaderPosition) {
         <a href={`/courses/${course.slug}`}>{lang} 课程</a><ReaderIcon name="chevron" />
         <span aria-current="page">第 {String(topicIndex + 1).padStart(2, "0")} 节</span>
       </nav>
-      <h1><span className="studio-reader-hero-badge">{lang}</span>{lesson.title}</h1>
+      <h1 id="studio-lesson-title"><span className="studio-reader-hero-badge">{lang}</span>{lesson.title}</h1>
       <p>{lesson.desc}</p>
     </div>
     <div className="studio-reader-hero-illustration" aria-hidden="true">
@@ -185,6 +186,7 @@ export function StudioLearningAside({ lang, topicIndex, completed, onPractice, o
       <ReaderPanelHeading icon="layers" tone="lilac">学习拓展</ReaderPanelHeading>
       <div className="studio-reader-shortcuts">
         <button type="button" onClick={onNotes}><span data-tone="lilac"><ReaderIcon name="feather" /></span><span>学习笔记</span><ReaderIcon name="chevron" /></button>
+        <a href="/review"><span data-tone="mint"><ReaderIcon name="book" /></span><span>错题复习</span><ReaderIcon name="chevron" /></a>
         <a href={projectPractice.href}><span data-tone="cream"><ReaderIcon name="code" /></span><span>{projectPractice.label}</span><ReaderIcon name="chevron" /></a>
         {lesson.furtherReading.map((reference) => <a key={reference.url} href={reference.url} target="_blank" rel="noreferrer">
           <span data-tone="sky"><ReaderIcon name="link" /></span><span>{reference.label}<small>在新标签页打开</small></span><ReaderIcon name="chevron" />
@@ -249,7 +251,7 @@ function StudioCodeExample({ lang, code, output }: { lang: Lang; code: string; o
   </div>;
 }
 
-export function DeepLesson({ lang, topicIndex, onPractice }: ReaderPosition & { onPractice: () => void }) {
+export function DeepLesson({ lang, topicIndex, onPractice, onMap }: ReaderPosition & { onPractice: () => void; onMap: () => void }) {
   const lesson = courseDefinitions[lang].lessons[topicIndex];
   return <article className="studio-reader-document" aria-label={`${lesson.topic}正文`}>
     <section className="studio-reader-panel studio-reader-goals" id="lesson-goals">
@@ -266,6 +268,9 @@ export function DeepLesson({ lang, topicIndex, onPractice }: ReaderPosition & { 
           <p>{concept.text}</p>
         </section>)}
       </div>
+      <a className="studio-reader-action" href={buildCourseUrl(lang, topicIndex, "map")} onClick={(event) => followStudioViewLink(event, onMap)}>
+        <StudioGlyph name="graph" />知识图谱
+      </a>
       <StudioCodeExample key={lesson.id} lang={lang} code={lesson.code} output={lesson.output} />
       <section aria-label="示例执行过程与边界">
         <h3>示例执行过程与边界</h3>

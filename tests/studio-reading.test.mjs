@@ -62,6 +62,11 @@ test("the three-column reader renders the selected course's real data for every 
       assert.ok(html.includes(textForHtml(paragraph)), lesson.id);
     }
     assert.match(html, /class="studio-reader-shortcuts"/, lang);
+    const explanation = html.slice(html.indexOf('id="lesson-concepts"'), html.indexOf('id="lesson-errors"'));
+    assert.ok(explanation.includes(`href="${href.replace("&", "&amp;")}#map"`), lang);
+    assert.match(explanation, /知识图谱<\/a>/);
+    const extensions = html.slice(html.indexOf("学习拓展"), html.indexOf("Blinga 小助手"));
+    assert.match(extensions, /href="\/review"[^\n]+错题复习/);
     for (const [index, exercise] of lesson.exercises.entries()) {
       assert.ok(html.includes(`href="#lesson-exercise-${index + 1}"`), lang);
       assert.ok(html.includes(`id="lesson-exercise-${index + 1}"`), lang);

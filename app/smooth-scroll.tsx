@@ -15,7 +15,6 @@ const NESTED_SCROLL_SELECTOR = [
   ".terminal-pane pre",
   ".stdin-panel textarea",
   ".lesson-notes > textarea",
-  ".studio-primary-nav",
   ".studio-reader-rail",
   ".studio-reader-example pre",
   ".studio-lab-code-field textarea",

@@ -24,7 +24,7 @@ import {
   type StudioRunResult,
 } from "./studio-lab";
 import StudioHome, { type StudioCompletionState } from "./studio-home";
-import StudioNavigation from "./studio-navigation";
+import StudioNavigation, { followStudioViewLink } from "./studio-navigation";
 import { DeepLesson, StudioChapterRail, StudioLearningAside, StudioLessonHeader } from "./studio-reading";
 import { OPEN_AI_ASSISTANT_EVENT } from "./ai-assistant-events";
 import CodeViewerDialog, {
@@ -993,8 +993,8 @@ const StableSandbox = memo(Sandbox);
 
 function KnowledgeGraphLoading() {
   return (
-    <section className="feature-section" id="map" aria-labelledby="workspace-tab-map" aria-busy="true">
-      <div className="section-heading"><div><h2>动态知识图谱</h2></div></div>
+    <section className="feature-section" id="map" aria-labelledby="studio-graph-loading-title" aria-busy="true">
+      <div className="section-heading"><div><h2 id="studio-graph-loading-title">动态知识图谱</h2></div></div>
       <div className="graph-shell graph-module-loading glass" role="status">正在加载知识图谱…</div>
     </section>
   );
@@ -1009,10 +1009,12 @@ function LessonNotes({
   lang,
   topicIndex,
   lessonTitle,
+  onBack,
 }: {
   lang: Lang;
   topicIndex: number;
   lessonTitle: string;
+  onBack: () => void;
 }) {
   const [content, setContent] = useState("");
   const [ready, setReady] = useState(false);
@@ -1089,6 +1091,7 @@ function LessonNotes({
       <div className="lesson-notes-head">
         <div>
           <h2 id="lesson-notes-title">我的学习笔记</h2>
+          <a className="studio-reader-return" href={buildCourseUrl(lang, topicIndex)} onClick={(event) => followStudioViewLink(event, onBack)}>返回课程</a>
         </div>
         {/(失败|错误|暂未|不可用)/.test(status) && (
           <div className="lesson-notes-error" role="status">{status}</div>
@@ -1724,9 +1727,7 @@ export default function Home({ initialWelcome = false, initialLanguage = "Python
 
   return (
     <main className="learning-workspace studio-workspace">
-        <StudioNavigation lang={lang} topicIndex={selectedTopicIndex} current={showWelcome ? "home" : activeView}
-          onView={(view) => showWelcome ? navigateToCourse(lang, selectedTopicIndex, false, view) : navigateToWorkspaceView(view)}
-          onSearch={openSearch} searchRef={searchTriggerRef} inert={searchOpen} />
+        <StudioNavigation isHome={showWelcome} onSearch={openSearch} searchRef={searchTriggerRef} inert={searchOpen} />
         {showWelcome && <div inert={searchOpen || undefined} aria-hidden={searchOpen || undefined}>
           <StudioHome lang={lang} topicByLang={topicByLang} completedTopics={completedTopics} progressReady={progressReady}
             completionFeed={completionFeed} completionState={completionState} />
@@ -1782,9 +1783,9 @@ export default function Home({ initialWelcome = false, initialLanguage = "Python
               </select>
             </label>
           </section>
-          {!showWelcome && activeView === "learn" && <div className="studio-reader-main" id="learn" tabIndex={-1} aria-labelledby="workspace-tab-learn">
+          {!showWelcome && activeView === "learn" && <div className="studio-reader-main" id="learn" tabIndex={-1} aria-labelledby="studio-lesson-title">
             <StudioLessonHeader lang={lang} topicIndex={selectedTopicIndex} />
-            <DeepLesson lang={lang} topicIndex={selectedTopicIndex} onPractice={() => navigateToWorkspaceView("lab")} />
+            <DeepLesson lang={lang} topicIndex={selectedTopicIndex} onPractice={() => navigateToWorkspaceView("lab")} onMap={() => navigateToWorkspaceView("map")} />
             <nav className="studio-chapter-pager" aria-label="章节翻页">
               <button type="button" disabled={isFirstTopic} onClick={() => navigateToTopic(selectedTopicIndex - 1)} aria-label="进入上一节课程">上一节</button>
               <strong>{selectedTopicIndex + 1} / {baseLesson.topics.length}</strong>
@@ -1795,11 +1796,11 @@ export default function Home({ initialWelcome = false, initialLanguage = "Python
             completionState={completionState} onPractice={() => navigateToWorkspaceView("lab")} onNotes={() => navigateToWorkspaceView("notes")} />}
           <div className="studio-view-body" data-workspace-view="notes" hidden={activeView !== "notes"}>
             {openedViews.includes("notes") && <LessonNotes key={`${lang}:${selectedTopicIndex}`} lang={lang}
-              topicIndex={selectedTopicIndex} lessonTitle={lesson.title} />}
+              topicIndex={selectedTopicIndex} lessonTitle={lesson.title} onBack={() => navigateToWorkspaceView("learn")} />}
           </div>
           <div className="studio-view-body" data-workspace-view="map" hidden={activeView !== "map"}>
             {openedViews.includes("map") && <DynamicKnowledgeGraph lesson={lesson} code={lesson.code} lang={lang}
-              topicIndex={selectedTopicIndex} onPractice={() => navigateToWorkspaceView("lab")} />}
+              topicIndex={selectedTopicIndex} onPractice={() => navigateToWorkspaceView("lab")} onBack={() => navigateToWorkspaceView("learn")} />}
           </div>
           <div className="studio-view-body" data-workspace-view="lab" hidden={activeView !== "lab"}>
             {openedViews.includes("lab") && <StableSandbox lang={lang} setLang={selectSandboxLanguage} lesson={lesson}
