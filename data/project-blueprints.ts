@@ -1,3 +1,5 @@
+import type { Lang } from "./languages";
+import { practiceCases } from "./project-cases";
 import type { ProjectLanguageSlug } from "./project-languages";
 export { PROJECT_LANGUAGE_SLUGS, isProjectLanguage, type ProjectLanguageSlug } from "./project-languages";
 export type ProjectDifficulty = "入门" | "进阶";
@@ -14,8 +16,8 @@ export type ProjectMilestone = {
 export type ProjectBlueprint = {
   slug: string;
   language: ProjectLanguageSlug;
-  languageName: string;
-  runnerLanguage: "Python" | "C/C++" | "JavaScript" | "Java";
+  languageName: Lang;
+  runnerLanguage: Lang;
   title: string;
   summary: string;
   scenario: string;
@@ -28,6 +30,7 @@ export type ProjectBlueprint = {
   starterCode: string;
   stdin?: string;
   expectedOutput?: string;
+  references?: readonly { label: string; url: string }[];
 };
 
 export const PROJECT_LANGUAGE_META: Record<ProjectLanguageSlug, { name: string; short: string; description: string }> = {
@@ -35,6 +38,10 @@ export const PROJECT_LANGUAGE_META: Record<ProjectLanguageSlug, { name: string; 
   "c-cpp": { name: "C/C++", short: "C+", description: "从数组、函数到类，练习类型安全、边界意识与程序结构。" },
   javascript: { name: "JavaScript", short: "JS", description: "用数据转换与异步思维，构建贴近前端工作的交互逻辑。" },
   java: { name: "Java", short: "Jv", description: "以集合、方法和对象模型，搭建可维护的业务程序。" },
+  typescript: { name: "TypeScript", short: "TS", description: "用类型和条件收窄，区分接口里的缺失值、合法值和不同状态。" },
+  go: { name: "Go", short: "Go", description: "从服务返回的状态和响应头出发，练习数据汇总与错误处理。" },
+  rust: { name: "Rust", short: "Rs", description: "用借用、迭代器与模式匹配，处理多行日志和任务记录。" },
+  kotlin: { name: "Kotlin", short: "Kt", description: "用空安全和集合运算，从城市出行和天气记录中提取信息。" },
 };
 
 export const PROJECT_BLUEPRINTS: ProjectBlueprint[] = [
@@ -150,6 +157,7 @@ export const PROJECT_BLUEPRINTS: ProjectBlueprint[] = [
     ],
     successCriteria: ["模型字段受到保护", "相同优先级保持创建顺序", "非法输入不会污染队列"], starterCode: "// 路线预告：完成相关课程后开放在线运行。",
   },
+  ...practiceCases,
 ];
 
 const projectIndex = new Map<string, ProjectBlueprint>(

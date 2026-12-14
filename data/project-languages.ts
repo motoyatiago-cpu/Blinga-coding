@@ -1,4 +1,4 @@
-export const PROJECT_LANGUAGE_SLUGS = ["python", "c-cpp", "javascript", "java"] as const;
+export const PROJECT_LANGUAGE_SLUGS = ["python", "c-cpp", "javascript", "java", "typescript", "go", "rust", "kotlin"] as const;
 
 export type ProjectLanguageSlug = typeof PROJECT_LANGUAGE_SLUGS[number];
 

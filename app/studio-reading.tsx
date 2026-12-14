@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useState, type ReactNode } from "react";
 import { courseDefinitions, languageOrder, sourceById, type CourseLesson, type Lang } from "../data/course-content";
+import { getTeachingSections } from "../data/course-content/deepening";
 import { getProjectPracticeLink } from "../data/project-languages";
 import { requestExistingAiAssistant } from "./ai-assistant-events";
 import { buildCourseUrl } from "./course-links";
@@ -225,8 +226,12 @@ function highlightCourseLine(line: string, lang: Lang) {
   return segments;
 }
 
-function StudioCodeExample({ lang, code, output, stdin }: { lang: Lang; code: string; output: string; stdin: string }) {
+function StudioCodeExample({ lang, code, output, stdin, exampleId = "course-example", title = "代码示例" }: {
+  lang: Lang; code: string; output: string; stdin: string; exampleId?: string; title?: string;
+}) {
   const [copyState, setCopyState] = useState("");
+  const exampleTitleId = exampleId === "course-example" ? "studio-reader-example-title" : `${exampleId}-code`;
+  const outputTitleId = exampleId === "course-example" ? "studio-reader-output-title" : `${exampleId}-output`;
   async function copyExample() {
     try {
       await navigator.clipboard.writeText(code);
@@ -236,9 +241,9 @@ function StudioCodeExample({ lang, code, output, stdin }: { lang: Lang; code: st
     }
   }
 
-  return <div className="studio-reader-example-pair" id="course-example">
-    <section className="studio-reader-example" aria-labelledby="studio-reader-example-title">
-      <header><h3 id="studio-reader-example-title"><span data-tone="lilac"><ReaderIcon name="code" /></span>代码示例</h3>
+  return <div className="studio-reader-example-pair" id={exampleId}>
+    <section className="studio-reader-example" aria-labelledby={exampleTitleId}>
+      <header><h3 id={exampleTitleId}><span data-tone="lilac"><ReaderIcon name="code" /></span>{title}</h3>
         <button type="button" className="studio-reader-copy" onClick={() => void copyExample()}><ReaderIcon name="copy" />复制代码</button>
       </header>
       <pre data-lenis-prevent><code>{code.split("\n").map((line, index) => <span className="studio-reader-code-line" key={index}>
@@ -246,8 +251,8 @@ function StudioCodeExample({ lang, code, output, stdin }: { lang: Lang; code: st
       </span>)}</code></pre>
       <div className="studio-reader-copy-status" role="status">{copyState}</div>
     </section>
-    <section className="studio-reader-output" aria-labelledby="studio-reader-output-title">
-      <header><h3 id="studio-reader-output-title"><span data-tone="mint"><ReaderIcon name="play" /></span>预期运行结果</h3></header>
+    <section className="studio-reader-output" aria-labelledby={outputTitleId}>
+      <header><h3 id={outputTitleId}><span data-tone="mint"><ReaderIcon name="play" /></span>预期运行结果</h3></header>
       <pre><code>{output}</code></pre>
       <StudioExampleRun lang={lang} code={code} stdin={stdin} />
     </section>
@@ -285,6 +290,7 @@ function StudioInlineGraph({ lesson, lang, topicIndex, onMap }: ReaderPosition &
 
 export function DeepLesson({ lang, topicIndex, onPractice, onMap }: ReaderPosition & { onPractice: () => void; onMap: () => void }) {
   const lesson = courseDefinitions[lang].lessons[topicIndex];
+  const teaching = getTeachingSections(lesson.id);
   return <article className="studio-reader-document" aria-label={`${lesson.topic}正文`}>
     <section className="studio-reader-panel studio-reader-goals" id="lesson-goals">
       <ReaderPanelHeading icon="goal" tone="peach">知识目标</ReaderPanelHeading>
@@ -306,6 +312,22 @@ export function DeepLesson({ lang, topicIndex, onPractice, onMap }: ReaderPositi
         <h3>示例执行过程与边界</h3>
         {lesson.explanation.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
       </section>
+      {teaching.length > 0 && <p>下面有 {teaching.length} 个独立示例。每个小节的代码可单独复制、运行，并配有一道动手练习。</p>}
+      {teaching.map((part, index) => {
+        const id = `lesson-deepening-${lesson.id}-${index + 1}`;
+        const number = String(index + 1).padStart(2, "0");
+        return <section key={id} id={id} aria-labelledby={`${id}-title`}>
+          <h3 id={`${id}-title`}>{part.title}</h3>
+          <p>{part.concept}</p>
+          <p><strong>语法：</strong>{part.syntax}</p>
+          <StudioCodeExample lang={lang} code={part.code} output={part.output} stdin={part.stdin ?? ""} exampleId={`${id}-example`} title={`代码示例 ${number}`} />
+          <p><strong>执行过程：</strong>{part.walkthrough}</p>
+          {part.pitfall && <p><strong>易错点：</strong>{part.pitfall}</p>}
+          {part.application && <p><strong>实际应用：</strong>{part.application}</p>}
+          <p><strong>动手练习：</strong>{part.practice[0]}</p>
+          <p><strong>自检：</strong>{part.practice[1]}</p>
+        </section>;
+      })}
       <aside className="studio-reader-tip" aria-label="学习提示">
         <span data-tone="cream"><ReaderIcon name="bulb" /></span>
         <div><h3>学习提示</h3><p>先理解概念和执行过程，再阅读代码示例，最后进入在线实训完成修改与验证。</p></div>

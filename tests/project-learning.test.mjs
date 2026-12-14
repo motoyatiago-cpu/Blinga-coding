@@ -2,26 +2,65 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { loadCourseModule } from "./helpers/course-module.mjs";
+import { caseChecks } from "./helpers/project-case-checks.mjs";
 
 async function source(path) {
   return readFile(new URL(path, import.meta.url), "utf8");
 }
 
-test("defines two concise project blueprints and one runnable example for every project language", () => {
+test("keeps the original project keys and adds two independent runnable cases for all eight languages", () => {
   const data = loadCourseModule(new URL("../data/project-blueprints.ts", import.meta.url));
-  assert.deepEqual(Array.from(data.PROJECT_LANGUAGE_SLUGS), ["python", "c-cpp", "javascript", "java"]);
-  assert.equal(data.PROJECT_BLUEPRINTS.length, 8);
+  const { practiceCases } = loadCourseModule(new URL("../data/project-cases.ts", import.meta.url));
+  const { courseDefinitions, languageOrder } = loadCourseModule();
+  const legacy = [
+    ["python", "study-scoreboard", "model-data,calculate,report", true],
+    ["python", "reading-log", "book-model,library,summary", false],
+    ["c-cpp", "temperature-audit", "samples,statistics,audit", true],
+    ["c-cpp", "inventory-console", "item-class,operations,scenarios", false],
+    ["javascript", "task-summary", "filter,priority,format", true],
+    ["javascript", "request-dashboard", "state-model,async-flow,render", false],
+    ["java", "expense-summary", "expenses,aggregate,print", true],
+    ["java", "support-queue", "ticket,queue,validation", false],
+  ];
+
+  assert.deepEqual(Array.from(data.PROJECT_LANGUAGE_SLUGS), Array.from(languageOrder, (lang) => courseDefinitions[lang].slug));
+  assert.equal(data.PROJECT_BLUEPRINTS.length, 24);
+  assert.equal(new Set(data.PROJECT_BLUEPRINTS.map(({ language, slug }) => language + "/" + slug)).size, 24);
+  assert.deepEqual(Array.from(practiceCases, ({ slug }) => slug).sort(), Object.keys(caseChecks).sort());
+
+  for (const [language, slug, milestoneKeys, runnable] of legacy) {
+    const project = data.getProjectBlueprint(language, slug);
+    assert.ok(project, slug);
+    assert.equal(project.milestones.map(({ id }) => id).join(","), milestoneKeys, slug);
+    assert.equal(project.runnable, runnable, slug);
+  }
 
   for (const language of data.PROJECT_LANGUAGE_SLUGS) {
     const projects = data.getProjectsForLanguage(language);
-    assert.equal(projects.length, 2);
-    assert.equal(projects.filter((project) => project.runnable).length, 1);
+    const earlier = legacy.filter(([slug]) => slug === language);
+    assert.equal(projects.length, earlier.length + 2, language);
+    assert.equal(projects.filter((project) => project.runnable).length, (earlier.length ? 1 : 0) + 2, language);
     for (const project of projects) {
+      const course = courseDefinitions[project.languageName];
+      assert.equal(course.slug, language, project.slug);
+      assert.equal(project.runnerLanguage, project.languageName, project.slug);
       assert.equal(project.milestones.length, 3);
       assert.ok(project.successCriteria.length >= 3);
-      assert.ok(project.starterCode.length > 20);
-      assert.ok(project.milestones.every((milestone) => milestone.topicIndex >= 0 && milestone.topicIndex <= 6));
+      assert.ok(project.starterCode.length > 20 && project.starterCode.length <= 12_000);
+      assert.ok(project.milestones.every((milestone) => course.lessons[milestone.topicIndex]), project.slug);
       assert.equal(new Set(project.milestones.map((milestone) => milestone.id)).size, project.milestones.length);
+      if (project.runnable) assert.ok(project.expectedOutput?.trim(), project.slug);
+      if (Object.hasOwn(caseChecks, project.slug)) {
+        assert.match(project.starterCode, /TODO：/, project.slug);
+        assert.ok(project.runnable && project.references.length, project.slug);
+        for (const reference of project.references) {
+          assert.equal(new URL(reference.url).protocol, "https:", project.slug);
+          assert.ok(reference.label, project.slug);
+        }
+        for (const [target] of caseChecks[project.slug].complete) {
+          assert.ok(project.starterCode.includes(target), project.slug);
+        }
+      }
     }
   }
 });
@@ -32,7 +71,7 @@ test("course project links only target rendered language anchors", () => {
     assert.equal(data.getProjectPracticeLink(slug).href, `/projects#${slug}`);
     assert.equal(data.getProjectPracticeLink(slug).label, "项目实战");
   }
-  for (const slug of ["typescript", "go"]) {
+  for (const slug of ["unknown", "constructor"]) {
     assert.equal(data.getProjectPracticeLink(slug).href, "/projects");
     assert.equal(data.getProjectPracticeLink(slug).label, "浏览项目实战");
   }

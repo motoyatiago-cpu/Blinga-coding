@@ -66,6 +66,12 @@ Each repository's MIT license is available from its `LICENSE` file.
 - [The Rust Programming Language](https://doc.rust-lang.org/book/)：Rust 项目及文档贡献者，[MIT](https://github.com/rust-lang/book/blob/main/LICENSE-MIT) 或 [Apache-2.0](https://github.com/rust-lang/book/blob/main/LICENSE-APACHE)。参考官网在线版，课程示例以 Rust 1.85.0 为目标。
 - [Kotlin 官方文档](https://kotlinlang.org/docs/basic-syntax.html)：JetBrains 及文档贡献者，[Apache-2.0](https://github.com/JetBrains/kotlin-web-site/blob/master/LICENSE)。课程示例限定 Kotlin/JVM 2.1.10 可用的语法及标准库功能。
 
+## 2026-12-14 项目实战
+
+新增 16 个案例，题面、教学步骤、代码、验收条件和离线样本均为 Blinga Coding 原创，沿用仓库 MIT 许可证。各项目只参考公开资料的字段、行为或真实场景；不导入、翻译或改编正文、代码、截图或真实数据集。不随网站发起这些来源的 API 请求。
+
+详见[项目实战来源表](docs/project-case-guide.md#案例与参考来源)中的逐项链接及使用范围。各来源页面保留其原有版权和许可；本项目的 MIT 许可证不覆盖外部网页。
+
 ## Sources intentionally not used
 
 No content was imported from W3Schools, GeeksforGeeks, Programiz, 菜鸟教程, CSDN, 博客园, 知乎, OpenStax, paid courses, books, video transcripts, search result pages, or repositories with unclear licensing.

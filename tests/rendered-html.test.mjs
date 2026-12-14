@@ -89,6 +89,38 @@ test("expanded catalogs expose appended lessons without changing existing course
   assert.match(workspace, /<option[^>]*>Kotlin<\/option>/);
 });
 
+test("the project catalog and each new case render through the existing lab and milestone workflow", async () => {
+  const { PROJECT_LANGUAGE_SLUGS, PROJECT_BLUEPRINTS } = loadCourseModule(new URL("../data/project-blueprints.ts", import.meta.url));
+  const { practiceCases } = loadCourseModule(new URL("../data/project-cases.ts", import.meta.url));
+  const catalog = await render("/projects");
+  assert.equal(catalog.status, 200);
+  const index = (await catalog.text()).replace(/<!--.*?-->/g, "");
+  assert.equal([...index.matchAll(/class="project-card"/g)].length, PROJECT_BLUEPRINTS.length);
+  for (const language of PROJECT_LANGUAGE_SLUGS) {
+    assert.ok(index.includes(`class="projects-language" id="${language}"`), language);
+  }
+  for (const project of practiceCases) {
+    const pathname = `/projects/${project.language}/${project.slug}`;
+    assert.ok(index.includes(`href="${pathname}"`), pathname);
+    const response = await render(pathname);
+    assert.equal(response.status, 200, pathname);
+    const detail = (await response.text()).replace(/<!--.*?-->/g, "");
+    assert.ok(detail.includes(`<h1>${project.title}</h1>`), pathname);
+    const editors = [...detail.matchAll(/<textarea\b[^>]+id="project-code"[^>]*>([\s\S]*?)<\/textarea>/g)];
+    assert.equal(editors.length, 1, pathname);
+    assert.match(editors[0][1], /TODO：/, pathname);
+    assert.match(detail, /class="project-run-button"[^>]*>运行代码<\/button>/, pathname);
+    assert.match(detail, /aria-labelledby="milestone-title"/, pathname);
+    for (const milestone of project.milestones) {
+      assert.ok(detail.includes(`href="/home?lang=${encodeURIComponent(project.languageName)}&amp;topic=${milestone.topicIndex + 1}#learn"`), pathname);
+    }
+    for (const { url } of project.references) {
+      assert.ok(detail.includes(`href="${url}" target="_blank" rel="noreferrer"`), pathname);
+    }
+  }
+  assert.equal((await render("/projects/python/constructor")).status, 404);
+});
+
 test("unknown and prototype-named course routes return 404 without rendering a different language", async () => {
   for (const slug of ["not-a-language", "constructor", "__proto__", "toString"]) {
     const response = await render(`/courses/${slug}`);

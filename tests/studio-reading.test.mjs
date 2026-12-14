@@ -3,6 +3,7 @@ import test from "node:test";
 import { loadCourseModule } from "./helpers/course-module.mjs";
 
 const { courseDefinitions, languageOrder } = loadCourseModule();
+const { getTeachingSections } = loadCourseModule(new URL("../data/course-content/deepening/index.ts", import.meta.url));
 const { default: worker } = await import("../dist/server/index.js");
 
 async function render(path) {
@@ -20,6 +21,36 @@ async function render(path) {
 
 function textForHtml(text) {
   return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#x27;");
+}
+
+function assertExample(html, { id, code, output, label, heading = "代码示例" }) {
+  assert.ok(html.includes(`class="studio-reader-example-pair" id="${id}"`), label);
+  const codeTitleId = id === "course-example" ? "studio-reader-example-title" : `${id}-code`;
+  const outputTitleId = id === "course-example" ? "studio-reader-output-title" : `${id}-output`;
+  assert.ok(html.includes(`class="studio-reader-example" aria-labelledby="${codeTitleId}"`), label);
+  assert.ok(html.includes(`class="studio-reader-output" aria-labelledby="${outputTitleId}"`), label);
+
+  const codePanel = html.match(/<section class="studio-reader-example"[^>]*>([\s\S]*?)<\/section>/)?.[1];
+  assert.ok(codePanel, label);
+  assert.ok(codePanel.includes(`<h3 id="${codeTitleId}">`), label);
+  assert.ok(codePanel.includes(`${heading}</h3>`), label);
+  assert.match(codePanel, /<button\b[^>]*>[\s\S]*?复制代码<\/button>/, label);
+  const renderedCode = codePanel.match(/<pre[^>]*><code>([\s\S]*?)<\/code><\/pre>/)?.[1];
+  assert.ok(renderedCode, label);
+  assert.equal(
+    renderedCode
+      .replace(/<span\b[^>]*class="studio-reader-line-number">\d+<\/span>/g, "")
+      .replace(/<\/?span\b[^>]*>/g, ""),
+    textForHtml(code + "\n"),
+    label,
+  );
+
+  const outputPanel = html.match(/<section class="studio-reader-output"[^>]*>([\s\S]*?)<\/section>/)?.[1];
+  assert.ok(outputPanel, label);
+  assert.ok(outputPanel.includes(`<h3 id="${outputTitleId}">`), label);
+  assert.match(outputPanel, /预期运行结果/, label);
+  assert.ok(outputPanel.includes(`<pre><code>${textForHtml(output)}</code></pre>`), label);
+  assert.match(outputPanel, /<button\b[^>]*>[\s\S]*?运行示例<\/button>/, label);
 }
 
 test("the Bento homepage offers every real course and derives its totals from the curriculum", async () => {
@@ -103,6 +134,72 @@ test("the course catalog retains every canonical chapter URL and exposes only ac
     assert.ok(html.includes(`lang=Python&amp;topic=${topicIndex + 1}#learn`), lesson.id);
     assert.ok(html.includes(textForHtml(lesson.title)), lesson.id);
   });
+});
+
+test("all 88 lessons render independent teaching sections through the existing example panels", async () => {
+  let renderedLessons = 0;
+  for (const lang of languageOrder) {
+    for (const [topicIndex, lesson] of courseDefinitions[lang].lessons.entries()) {
+      const href = `/home?lang=${encodeURIComponent(lang)}&topic=${topicIndex + 1}`;
+      const html = await render(href);
+      const explanation = html.slice(html.indexOf('id="lesson-concepts"'), html.indexOf('id="lesson-errors"'));
+      const parts = getTeachingSections(lesson.id);
+      const ids = [...explanation.matchAll(/\sid="([^"]+)"/g)].map((match) => match[1]);
+      assert.equal(new Set(ids).size, ids.length, `${lesson.id}: duplicate heading or example IDs`);
+      assert.equal(ids.filter((id) => id === "course-example").length, 1, lesson.id);
+      assert.equal(
+        [...explanation.matchAll(/<section id="lesson-deepening-[^"]+"/g)].length,
+        parts.length,
+        lesson.id,
+      );
+      assert.equal(
+        [...explanation.matchAll(/class="studio-reader-example-pair" id="/g)].length,
+        parts.length + 1,
+        `${lesson.id}: each example needs its own code/output pair`,
+      );
+      assert.ok(explanation.includes(`href="${href.replace("&", "&amp;")}#map"`), lesson.id);
+      const firstPartStart = explanation.indexOf(`<section id="lesson-deepening-${lesson.id}-1"`);
+      assert.ok(firstPartStart > 0, `${lesson.id}: missing supplemental teaching`);
+      assertExample(explanation.slice(0, firstPartStart), {
+        id: "course-example",
+        code: lesson.code,
+        output: lesson.output,
+        label: `${lesson.id}: primary example`,
+      });
+      for (const [index, part] of parts.entries()) {
+        const id = `lesson-deepening-${lesson.id}-${index + 1}`;
+        const label = `${lesson.id}: ${part.title}`;
+        const start = explanation.indexOf(`<section id="${id}" aria-labelledby="${id}-title">`);
+        assert.ok(start >= firstPartStart, label);
+        const rest = explanation.slice(start + 1);
+        const end = rest.indexOf('<section id="lesson-deepening-');
+        const section = end === -1 ? rest : rest.slice(0, end);
+        assert.ok(section.includes(`<h3 id="${id}-title">${textForHtml(part.title)}</h3>`), label);
+        for (const field of ["concept", "syntax", "walkthrough", "pitfall", "application"]) {
+          if (part[field]) assert.ok(section.includes(textForHtml(part[field])), `${label}: missing ${field}`);
+        }
+        assert.ok(section.includes(`<strong>动手练习：</strong>${textForHtml(part.practice[0])}`), label);
+        assert.ok(section.includes(`<strong>自检：</strong>${textForHtml(part.practice[1])}`), label);
+        if (part.stdin) {
+          assert.ok(section.includes("本次使用的示例输入"), label);
+          assert.ok(section.includes(`<pre><code>${textForHtml(part.stdin)}</code></pre>`), label);
+        }
+        assertExample(section, {
+          id: `${id}-example`, code: part.code, output: part.output, label,
+          heading: `代码示例 ${String(index + 1).padStart(2, "0")}`,
+        });
+      }
+      const extensions = html.slice(html.indexOf("学习拓展"), html.indexOf("Blinga 小助手"));
+      assert.match(extensions, /<button\b[^>]*>[\s\S]*?学习笔记[\s\S]*?<\/button>/, lesson.id);
+      assert.match(extensions, /href="\/review"[^\n]+错题复习/, lesson.id);
+      assert.ok(extensions.includes(`href="/projects#${courseDefinitions[lang].slug}"`), lesson.id);
+      for (const reference of lesson.furtherReading) {
+        assert.ok(extensions.includes(`href="${textForHtml(reference.url)}"`), lesson.id);
+      }
+      renderedLessons++;
+    }
+  }
+  assert.equal(renderedLessons, 88);
 });
 
 test("the inline graph preserves the custom Python loop branches without loading the full graph editor", async () => {

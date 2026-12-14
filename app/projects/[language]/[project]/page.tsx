@@ -36,11 +36,13 @@ export default async function ProjectDetailPage({ params }: ProjectPageProps) {
         <div>
           <p>{project.languageName} · {project.difficulty}</p>
           <h1>{project.title}</h1>
-          <span>{project.scenario}</span>
+          <span>{project.scenario}{project.references?.map((reference) => <span key={reference.url}>
+            {"　"}参考：<a href={reference.url} target="_blank" rel="noreferrer">{reference.label}</a>
+          </span>)}</span>
         </div>
         <dl><div><dt>预计用时</dt><dd>{project.duration}</dd></div><div><dt>项目阶段</dt><dd>{project.milestones.length} 个里程碑</dd></div><div><dt>运行方式</dt><dd>{project.runnable ? "在线运行" : "路线预告"}</dd></div></dl>
       </header>
-      <ProjectWorkflow project={project} />
+      <ProjectWorkflow key={`${project.language}/${project.slug}`} project={project} />
     </div>
   </main>;
 }
