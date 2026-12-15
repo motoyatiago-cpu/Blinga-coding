@@ -245,152 +245,9 @@ function callbackUrl(provider: AuthProvider, request: Request, env: AuthEnv): st
   return `${oauthOrigin(request, env)}/api/auth/${provider}/callback`;
 }
 
-export async function ensureColumn(
-  database: D1Database,
-  table: string,
-  column: string,
-  definition: string,
-): Promise<void> {
-  const exists = await database
-    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?")
-    .bind(table)
-    .first<{ name: string }>();
-  if (!exists) return;
-  const columns = await database.prepare(`PRAGMA table_info(${table})`).all<{ name: string }>();
-  if (!columns.results.some((entry) => entry.name === column)) {
-    await database.prepare(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`).run();
-  }
-}
-
-export async function ensureOwnershipColumns(database: D1Database): Promise<void> {
-  for (const table of [
-    "learning_progress",
-    "code_drafts",
-    "lesson_completions",
-    "code_run_history",
-    "learning_notes",
-  ]) {
-    await ensureColumn(database, table, "user_id", "TEXT");
-    await database
-      .prepare(`CREATE INDEX IF NOT EXISTS ${table}_user_id_idx ON ${table} (user_id)`)
-      .run()
-      .catch(() => undefined);
-  }
-}
-
-export async function ensureAuthSchema(database: D1Database): Promise<void> {
-  await database.batch([
-    database.prepare(`
-      CREATE TABLE IF NOT EXISTS users (
-        id TEXT PRIMARY KEY NOT NULL,
-        display_name TEXT NOT NULL,
-        username TEXT,
-        email TEXT,
-        avatar_type TEXT NOT NULL DEFAULT 'preset',
-        avatar_value TEXT,
-        legacy_email TEXT,
-        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        last_login_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-      )
-    `),
-    database.prepare(`
-      CREATE TABLE IF NOT EXISTS oauth_identities (
-        provider TEXT NOT NULL,
-        provider_subject TEXT NOT NULL,
-        user_id TEXT NOT NULL,
-        provider_email TEXT,
-        provider_name TEXT,
-        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        last_used_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        PRIMARY KEY (provider, provider_subject)
-      )
-    `),
-    database.prepare(`
-      CREATE TABLE IF NOT EXISTS auth_sessions (
-        id TEXT PRIMARY KEY NOT NULL,
-        token_hash TEXT UNIQUE NOT NULL,
-        user_id TEXT NOT NULL,
-        user_agent TEXT,
-        ip_hint TEXT,
-        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        last_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        expires_at TEXT NOT NULL
-      )
-    `),
-    database.prepare(`
-      CREATE TABLE IF NOT EXISTS oauth_transactions (
-        id TEXT PRIMARY KEY NOT NULL,
-        state_hash TEXT UNIQUE NOT NULL,
-        provider TEXT NOT NULL,
-        code_verifier TEXT NOT NULL,
-        nonce TEXT NOT NULL,
-        return_to TEXT NOT NULL,
-        link_user_id TEXT,
-        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        expires_at TEXT NOT NULL
-      )
-    `),
-    database.prepare(`
-      CREATE TABLE IF NOT EXISTS password_credentials (
-        user_id TEXT PRIMARY KEY NOT NULL,
-        login_identifier TEXT NOT NULL,
-        password_salt TEXT NOT NULL,
-        password_hash TEXT NOT NULL,
-        iterations INTEGER NOT NULL,
-        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        password_changed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-      )
-    `),
-    database.prepare(`
-      CREATE TABLE IF NOT EXISTS password_login_attempts (
-        bucket_key TEXT PRIMARY KEY NOT NULL,
-        failed_count INTEGER NOT NULL DEFAULT 0,
-        first_failed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        locked_until TEXT,
-        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-      )
-    `),
-    database.prepare(`
-      CREATE TABLE IF NOT EXISTS user_preferences (
-        user_id TEXT PRIMARY KEY NOT NULL,
-        default_language TEXT NOT NULL DEFAULT 'Python',
-        editor_font_size INTEGER NOT NULL DEFAULT 14,
-        reduce_motion INTEGER NOT NULL DEFAULT 0,
-        ai_detail TEXT NOT NULL DEFAULT 'balanced',
-        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-      )
-    `),
-    database.prepare(`
-      CREATE TABLE IF NOT EXISTS learning_activity (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        user_id TEXT NOT NULL,
-        language TEXT NOT NULL,
-        topic_index INTEGER NOT NULL,
-        action TEXT NOT NULL,
-        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-      )
-    `),
-    database.prepare("CREATE INDEX IF NOT EXISTS oauth_identities_user_idx ON oauth_identities (user_id)"),
-    database.prepare("CREATE UNIQUE INDEX IF NOT EXISTS users_legacy_email_idx ON users (legacy_email)"),
-    database.prepare("CREATE INDEX IF NOT EXISTS auth_sessions_user_idx ON auth_sessions (user_id, expires_at)"),
-    database.prepare("CREATE UNIQUE INDEX IF NOT EXISTS password_credentials_login_identifier_idx ON password_credentials (login_identifier)"),
-    database.prepare("CREATE INDEX IF NOT EXISTS oauth_transactions_expiry_idx ON oauth_transactions (expires_at)"),
-    database.prepare("CREATE INDEX IF NOT EXISTS learning_activity_user_idx ON learning_activity (user_id, id DESC)"),
-  ]);
-  await ensureColumn(database, "users", "username", "TEXT");
-  await database.batch([
-    database.prepare("CREATE UNIQUE INDEX IF NOT EXISTS users_username_idx ON users (username)"),
-    database.prepare("CREATE UNIQUE INDEX IF NOT EXISTS users_email_idx ON users (email)"),
-  ]);
-  await ensureOwnershipColumns(database);
-}
-
 export async function getSessionUser(request: Request, env: AuthEnv): Promise<SessionUser | null> {
   const token = parseCookies(request).get(SESSION_COOKIE);
   if (!token || token.length > 256) return null;
-  await ensureAuthSchema(env.DB);
   const tokenHash = await sessionTokenHash(token, env);
   const record = await env.DB
     .prepare(`
@@ -415,7 +272,8 @@ export async function getSessionUser(request: Request, env: AuthEnv): Promise<Se
     }>();
   if (!record) return null;
 
-  const lastSeen = Date.parse(record.last_seen_at);
+  // SQLite CURRENT_TIMESTAMP is UTC, even when the local preview is not.
+  const lastSeen = Date.parse(record.last_seen_at.replace(/^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d)$/, "$1T$2Z"));
   if (!Number.isFinite(lastSeen) || Date.now() - lastSeen > 60 * 60 * 1000) {
     await env.DB
       .prepare("UPDATE auth_sessions SET last_seen_at = CURRENT_TIMESTAMP WHERE id = ?")
@@ -486,7 +344,6 @@ async function migrateLegacyData(
 ): Promise<void> {
   const email = legacyEmail(request);
   if (!email) return;
-  await ensureOwnershipColumns(env.DB);
   const userKey = `user:${userId}`;
   const tableExists = async (table: string): Promise<boolean> => Boolean(await env.DB
     .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?")
@@ -629,7 +486,6 @@ async function activateTransition(request: Request, env: AuthEnv): Promise<Respo
     return authJson({ activated: false, authenticated: true });
   }
 
-  await ensureAuthSchema(env.DB);
   let user = await env.DB
     .prepare(`
       SELECT id, display_name, email, avatar_type, avatar_value
@@ -773,7 +629,6 @@ async function startOAuth(provider: AuthProvider, request: Request, env: AuthEnv
   if (!providerConfigured(provider, env)) {
     return authJson({ error: "该登录方式尚未配置" }, 503);
   }
-  await ensureAuthSchema(env.DB);
 
   const url = new URL(request.url);
   const intent = url.searchParams.get("intent");
@@ -1018,7 +873,6 @@ async function finishOAuth(provider: AuthProvider, request: Request, env: AuthEn
   if (!providerConfigured(provider, env)) {
     return authJson({ error: "该登录方式尚未配置" }, 503);
   }
-  await ensureAuthSchema(env.DB);
   const url = new URL(request.url);
   const state = url.searchParams.get("state") || "";
   const code = url.searchParams.get("code") || "";
@@ -1263,7 +1117,6 @@ async function passwordLogin(request: Request, env: AuthEnv): Promise<Response> 
   const identifier = normalizeLoginIdentifier(body.loginIdentifier);
   const password = String(body.password || "");
   if (!identifier || !password) return authJson({ error: "请输入账号或邮箱和密码" }, 400);
-  await ensureAuthSchema(env.DB);
   if (await passwordLoginLocked(identifier, env)) {
     return authJson({ error: "尝试次数过多，请 15 分钟后再试" }, 429);
   }
@@ -1326,7 +1179,6 @@ async function registerPasswordAccount(request: Request, env: AuthEnv): Promise<
   if (validationError) return authJson({ error: validationError }, 400);
   if (password !== confirmPassword) return authJson({ error: "两次输入的密码不一致" }, 400);
 
-  await ensureAuthSchema(env.DB);
   const conflict = await env.DB.prepare(`
     SELECT id FROM users
     WHERE username = ? OR email = ? OR username = ? OR email = ?

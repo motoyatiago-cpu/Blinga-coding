@@ -1,4 +1,5 @@
 import { cppTeaching } from "./cpp";
+import { combineSections } from "./combine";
 import { cppFine } from "./fine/cpp";
 import { goFine } from "./fine/go";
 import { javaFine } from "./fine/java";
@@ -41,16 +42,7 @@ export const fineTeaching: FineLessons = {
 };
 
 export const lessonTeaching: Readonly<Record<string, readonly PracticedSection[]>> =
-  Object.fromEntries(Object.entries(baseTeaching).map(([id, sections]) => {
-    const entry = fineTeaching[id];
-    if (!entry || entry.practice.length !== sections.length || entry.more.length === 0) {
-      throw new Error(`Incomplete teaching practices: ${id}`);
-    }
-    return [id, [
-      ...sections.map((section, index) => ({ ...section, practice: entry.practice[index] })),
-      ...entry.more,
-    ]];
-  }));
+  Object.fromEntries(Object.keys(baseTeaching).map((id) => [id, combineSections(id, baseTeaching, fineTeaching)]));
 
 const noSections: readonly PracticedSection[] = [];
 

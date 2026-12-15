@@ -1,5 +1,4 @@
 import {
-  ensureAuthSchema,
   getSessionUser,
   type AuthEnv,
   type SessionUser,
@@ -155,7 +154,6 @@ async function forumStats(database: D1Database, viewer: SessionUser | null) {
 }
 
 async function listPosts(request: Request, env: ForumEnv): Promise<Response> {
-  await ensureAuthSchema(env.DB);
   await ensureForumSchema(env.DB);
   const viewer = await getSessionUser(request, env);
   const url = new URL(request.url);
@@ -347,7 +345,6 @@ async function publicAvatar(request: Request, env: ForumEnv): Promise<Response> 
   const postId = new URL(request.url).searchParams.get("post")?.trim() || "";
   const replyId = new URL(request.url).searchParams.get("reply")?.trim() || "";
   if ((!postId && !replyId) || postId.length > 64 || replyId.length > 64 || !env.AVATARS) return new Response("Not found", { status: 404 });
-  await ensureAuthSchema(env.DB);
   await ensureForumSchema(env.DB);
   const avatar = replyId ? await env.DB.prepare(`
     SELECT u.avatar_value FROM forum_replies r
@@ -378,19 +375,16 @@ async function dispatchForumRequest(
 ): Promise<Response | null> {
   const url = new URL(request.url);
   if (url.pathname === "/api/forum/replies") {
-    await ensureAuthSchema(env.DB);
     await ensureForumSchema(env.DB);
     return handleReplies(request, env);
   }
   if (url.pathname.startsWith("/api/forum/notifications") || url.pathname.startsWith("/api/notifications")) {
-    await ensureAuthSchema(env.DB);
     await ensureForumSchema(env.DB);
     return handleNotifications(request, env);
   }
   if (url.pathname === "/api/forum/avatar") return publicAvatar(request, env);
   if (url.pathname === "/api/forum/stats") {
     if (request.method !== "GET") return forumJson({ error: "仅支持 GET 请求" }, 405);
-    await ensureAuthSchema(env.DB);
     await ensureForumSchema(env.DB);
     return forumJson(await forumStats(env.DB, await getSessionUser(request, env)));
   }
@@ -416,7 +410,6 @@ async function dispatchForumRequest(
   if (request.method === "DELETE") return deletePost(request, env);
   return forumJson({ error: "不支持该请求方法" }, 405);
 }
-
 
 /** Catch awaited failures at the API boundary; never return SQL or HTML to clients. */
 export async function handleForumRequest(request: Request, env: ForumEnv): Promise<Response | null> {

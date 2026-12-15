@@ -1,0 +1,1 @@
+export const MAX_SOURCE_FILE_CHARS = 12_000;

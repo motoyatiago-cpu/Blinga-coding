@@ -2,8 +2,6 @@
 import { handleImageOptimization, DEFAULT_DEVICE_SIZES, DEFAULT_IMAGE_SIZES } from "vinext/server/image-optimization";
 import handler from "vinext/server/app-router-entry";
 import {
-  ensureColumn,
-  ensureOwnershipColumns,
   handleAuthRequest,
   resolvePrincipal,
 } from "./auth";
@@ -54,114 +52,6 @@ type LearningProgress = {
 
 const JUDGE0_LANGUAGE_IDS = Object.fromEntries(languageOrder.map((language) => [language, languageSettings[language].judgeId])) as Record<SupportedLanguage, number>;
 
-async function ensureProgressSchema(database: D1Database): Promise<void> {
-  await database.batch([
-    database.prepare(`
-      CREATE TABLE IF NOT EXISTS learning_progress (
-        user_email TEXT PRIMARY KEY NOT NULL,
-        user_id TEXT,
-        active_language TEXT NOT NULL,
-        topics_json TEXT NOT NULL,
-        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-      )
-    `),
-    database.prepare(
-      "CREATE INDEX IF NOT EXISTS learning_progress_updated_at_idx ON learning_progress (updated_at)",
-    ),
-  ]);
-  await ensureOwnershipColumns(database);
-}
-
-async function ensureDraftSchema(database: D1Database): Promise<void> {
-  await database.batch([
-    database.prepare(`
-      CREATE TABLE IF NOT EXISTS code_drafts (
-        user_email TEXT NOT NULL,
-        user_id TEXT,
-        language TEXT NOT NULL,
-        topic_index INTEGER NOT NULL,
-        code TEXT NOT NULL,
-        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        PRIMARY KEY (user_email, language, topic_index)
-      )
-    `),
-    database.prepare(
-      "CREATE INDEX IF NOT EXISTS code_drafts_updated_at_idx ON code_drafts (updated_at)",
-    ),
-  ]);
-  await ensureOwnershipColumns(database);
-}
-
-async function ensureCompletionSchema(database: D1Database): Promise<void> {
-  await database.batch([
-    database.prepare(`
-      CREATE TABLE IF NOT EXISTS lesson_completions (
-        user_email TEXT NOT NULL,
-        user_id TEXT,
-        language TEXT NOT NULL,
-        topic_index INTEGER NOT NULL,
-        passed_tests INTEGER NOT NULL,
-        total_tests INTEGER NOT NULL,
-        completed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        PRIMARY KEY (user_email, language, topic_index)
-      )
-    `),
-    database.prepare(
-      "CREATE INDEX IF NOT EXISTS lesson_completions_completed_at_idx ON lesson_completions (completed_at)",
-    ),
-  ]);
-  await ensureOwnershipColumns(database);
-}
-
-async function ensureRunHistorySchema(database: D1Database): Promise<void> {
-  await database.batch([
-    database.prepare(`
-      CREATE TABLE IF NOT EXISTS code_run_history (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        user_email TEXT NOT NULL,
-        user_id TEXT,
-        language TEXT NOT NULL,
-        topic_index INTEGER NOT NULL,
-        mode TEXT NOT NULL,
-        status_id INTEGER NOT NULL,
-        status_description TEXT NOT NULL,
-        duration_ms INTEGER,
-        memory_kb INTEGER,
-        passed_tests INTEGER,
-        total_tests INTEGER,
-        source_code TEXT,
-        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-      )
-    `),
-    database.prepare(`
-      CREATE INDEX IF NOT EXISTS code_run_history_lookup_idx
-      ON code_run_history (user_email, language, topic_index, id DESC)
-    `),
-  ]);
-  await ensureOwnershipColumns(database);
-  await ensureColumn(database, "code_run_history", "source_code", "TEXT");
-}
-
-async function ensureNotesSchema(database: D1Database): Promise<void> {
-  await database.batch([
-    database.prepare(`
-      CREATE TABLE IF NOT EXISTS learning_notes (
-        user_email TEXT NOT NULL,
-        user_id TEXT,
-        language TEXT NOT NULL,
-        topic_index INTEGER NOT NULL,
-        content TEXT NOT NULL,
-        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        PRIMARY KEY (user_email, language, topic_index)
-      )
-    `),
-    database.prepare(
-      "CREATE INDEX IF NOT EXISTS learning_notes_updated_at_idx ON learning_notes (updated_at)",
-    ),
-  ]);
-  await ensureOwnershipColumns(database);
-}
-
 function safeProgress(input: unknown): LearningProgress | null {
   if (!input || typeof input !== "object") return null;
   const candidate = input as {
@@ -193,8 +83,6 @@ async function handleProgressRequest(request: Request, env: Env): Promise<Respon
   }
   const userKey = principal.userKey;
 
-  await ensureProgressSchema(env.DB);
-
   if (request.method === "GET") {
     const record = await env.DB
       .prepare(
@@ -209,7 +97,11 @@ async function handleProgressRequest(request: Request, env: Env): Promise<Respon
     try {
       topics = JSON.parse(record.topics_json);
     } catch {
-      return jsonResponse({ progress: null });
+      // Distinguish an unreadable existing record from a brand new account.
+      return jsonResponse({ progress: null, updatedAt: record.updated_at });
+    }
+    if (!topics || typeof topics !== "object" || Array.isArray(topics)) {
+      return jsonResponse({ progress: null, updatedAt: record.updated_at });
     }
     const progress = safeProgress({
       activeLanguage: record.active_language,
@@ -285,8 +177,6 @@ async function handleDraftRequest(request: Request, env: Env): Promise<Response>
   }
   const userKey = principal.userKey;
 
-  await ensureDraftSchema(env.DB);
-
   if (request.method === "GET") {
     const url = new URL(request.url);
     const identity = safeDraftIdentity(
@@ -355,7 +245,6 @@ async function handleCompletionsRequest(request: Request, env: Env): Promise<Res
     return jsonResponse({ error: "请先登录后再读取课程完成状态" }, 401);
   }
 
-  await ensureCompletionSchema(env.DB);
   const result = await env.DB
     .prepare(`
       SELECT language, topic_index, passed_tests, total_tests, completed_at
@@ -399,7 +288,6 @@ async function handleRunHistoryRequest(request: Request, env: Env): Promise<Resp
   );
   if (!identity) return jsonResponse({ error: "课程标识无效" }, 400);
 
-  await ensureRunHistorySchema(env.DB);
   const result = await env.DB
     .prepare(`
       SELECT
@@ -458,7 +346,6 @@ async function handleCodeRecordRequest(request: Request, env: Env): Promise<Resp
       url.searchParams.get("topicIndex"),
     );
     if (!identity) return jsonResponse({ error: "课程标识无效" }, 400);
-    await ensureDraftSchema(env.DB);
     const record = await env.DB
       .prepare(`
         SELECT code, updated_at
@@ -485,7 +372,6 @@ async function handleCodeRecordRequest(request: Request, env: Env): Promise<Resp
     if (!Number.isInteger(id) || id <= 0) {
       return jsonResponse({ error: "运行记录标识无效" }, 400);
     }
-    await ensureRunHistorySchema(env.DB);
     const record = await env.DB
       .prepare(`
         SELECT
@@ -534,8 +420,6 @@ async function handleNotesRequest(request: Request, env: Env): Promise<Response>
     return jsonResponse({ error: "请先登录后再同步学习笔记" }, 401);
   }
   const userKey = principal.userKey;
-
-  await ensureNotesSchema(env.DB);
 
   if (request.method === "GET") {
     const url = new URL(request.url);
@@ -864,7 +748,6 @@ async function handleRunRequest(request: Request, env: Env): Promise<Response> {
     if (body.judge && judge && judge.passed === judge.total) {
       if (userKey) {
         try {
-          await ensureCompletionSchema(env.DB);
           await env.DB
             .prepare(`
               INSERT INTO lesson_completions (
@@ -890,7 +773,6 @@ async function handleRunRequest(request: Request, env: Env): Promise<Response> {
     let runId: number | null = null;
     if (userKey && topicIndex !== null) {
       try {
-        await ensureRunHistorySchema(env.DB);
         const durationMs = result.time == null
           ? null
           : Math.max(0, Math.round(Number(result.time) * 1000));

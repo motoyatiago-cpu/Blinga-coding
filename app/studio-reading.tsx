@@ -1,9 +1,12 @@
 "use client";
 
 import Image from "next/image";
-import { useState, type ReactNode } from "react";
+import { lazy, useState, type ReactNode } from "react";
 import { courseDefinitions, languageOrder, sourceById, type CourseLesson, type Lang } from "../data/course-content";
-import { getTeachingSections } from "../data/course-content/deepening";
+import { combineSections } from "../data/course-content/deepening/combine";
+import type { FineLessons, PracticedSection } from "../data/course-content/deepening/fine/types";
+import type { LessonTeaching } from "../data/course-content/deepening/types";
+import { StudioLanguageMark } from "./studio-language-mark";
 import { getProjectPracticeLink } from "../data/project-languages";
 import { requestExistingAiAssistant } from "./ai-assistant-events";
 import { buildCourseUrl } from "./course-links";
@@ -41,22 +44,6 @@ function ReaderIcon({ name }: { name: ReaderIconName }) {
 type ReaderPosition = { lang: Lang; topicIndex: number };
 type ReaderView = "learn" | "map" | "notes";
 type ReaderCompletionState = "loading" | "ready" | "guest" | "error";
-const languageVisuals: Record<Lang, { short: string; tone: string }> = {
-  Python: { short: "Py", tone: "sky" },
-  "C/C++": { short: "C++", tone: "lilac" },
-  JavaScript: { short: "JS", tone: "cream" },
-  Java: { short: "Jv", tone: "peach" },
-  TypeScript: { short: "TS", tone: "sky" },
-  Go: { short: "Go", tone: "mint" },
-  Rust: { short: "Rs", tone: "peach" },
-  Kotlin: { short: "Kt", tone: "lilac" },
-};
-
-export function StudioLanguageMark({ lang }: { lang: Lang }) {
-  const { short, tone } = languageVisuals[lang];
-  return <span className="studio-reader-mark" data-tone={tone} aria-hidden="true">{short}</span>;
-}
-
 export function StudioChapterRail({
   lang,
   topicIndex,
@@ -288,9 +275,80 @@ function StudioInlineGraph({ lesson, lang, topicIndex, onMap }: ReaderPosition &
   </section>;
 }
 
+type SectionProps = { lang: Lang; lesson: CourseLesson };
+
+// Shared markup, separate language bundles. SSR waits for the requested language;
+// navigating within it reuses the loaded modules without fetching other courses.
+function teachingFor(load: () => Promise<[LessonTeaching, FineLessons]>) {
+  return lazy(async () => {
+    const [base, fine] = await load();
+    return {
+      default: function LanguageExamples({ lesson, lang }: SectionProps) {
+        return <LessonExamples lesson={lesson} lang={lang} teaching={combineSections(lesson.id, base, fine)} />;
+      },
+    };
+  });
+}
+
+const examplesByLanguage = {
+  "Python": teachingFor(() => Promise.all([
+    import("../data/course-content/deepening/python").then(m => m.pythonTeaching),
+    import("../data/course-content/deepening/fine/python").then(m => m.pythonFine),
+  ])),
+  "C/C++": teachingFor(() => Promise.all([
+    import("../data/course-content/deepening/cpp").then(m => m.cppTeaching),
+    import("../data/course-content/deepening/fine/cpp").then(m => m.cppFine),
+  ])),
+  "JavaScript": teachingFor(() => Promise.all([
+    import("../data/course-content/deepening/javascript").then(m => m.javascriptTeaching),
+    import("../data/course-content/deepening/fine/javascript").then(m => m.javascriptFine),
+  ])),
+  "Java": teachingFor(() => Promise.all([
+    import("../data/course-content/deepening/java").then(m => m.javaTeaching),
+    import("../data/course-content/deepening/fine/java").then(m => m.javaFine),
+  ])),
+  "TypeScript": teachingFor(() => Promise.all([
+    import("../data/course-content/deepening/typescript").then(m => m.typescriptTeaching),
+    import("../data/course-content/deepening/fine/typescript").then(m => m.typescriptFine),
+  ])),
+  "Go": teachingFor(() => Promise.all([
+    import("../data/course-content/deepening/go").then(m => m.goTeaching),
+    import("../data/course-content/deepening/fine/go").then(m => m.goFine),
+  ])),
+  "Rust": teachingFor(() => Promise.all([
+    import("../data/course-content/deepening/rust").then(m => m.rustTeaching),
+    import("../data/course-content/deepening/fine/rust").then(m => m.rustFine),
+  ])),
+  "Kotlin": teachingFor(() => Promise.all([
+    import("../data/course-content/deepening/kotlin").then(m => m.kotlinTeaching),
+    import("../data/course-content/deepening/fine/kotlin").then(m => m.kotlinFine),
+  ])),
+} satisfies Record<Lang, unknown>;
+
+function LessonExamples({ lang, lesson, teaching }: SectionProps & { teaching: readonly PracticedSection[] }) {
+  return <>
+    {teaching.length > 0 && <p>下面有 {teaching.length} 个独立示例。每个小节的代码可单独复制、运行，并配有一道动手练习。</p>}
+    {teaching.map((part, index) => {
+      const id = `lesson-deepening-${lesson.id}-${index + 1}`;
+      const number = String(index + 1).padStart(2, "0");
+      return <section key={id} id={id} aria-labelledby={`${id}-title`}>
+        <h3 id={`${id}-title`}>{part.title}</h3>
+        <p>{part.concept}</p>
+        <p><strong>语法：</strong>{part.syntax}</p>
+        <StudioCodeExample lang={lang} code={part.code} output={part.output} stdin={part.stdin ?? ""} exampleId={`${id}-example`} title={`代码示例 ${number}`} />
+        <p><strong>执行过程：</strong>{part.walkthrough}</p>
+        {part.pitfall && <p><strong>易错点：</strong>{part.pitfall}</p>}
+        {part.application && <p><strong>实际应用：</strong>{part.application}</p>}
+        <p><strong>动手练习：</strong>{part.practice[0]}</p>
+        <p><strong>自检：</strong>{part.practice[1]}</p>
+      </section>;
+    })}
+  </>;
+}
+
 export function DeepLesson({ lang, topicIndex, onPractice, onMap }: ReaderPosition & { onPractice: () => void; onMap: () => void }) {
   const lesson = courseDefinitions[lang].lessons[topicIndex];
-  const teaching = getTeachingSections(lesson.id);
+  const Examples = examplesByLanguage[lang];
   return <article className="studio-reader-document" aria-label={`${lesson.topic}正文`}>
     <section className="studio-reader-panel studio-reader-goals" id="lesson-goals">
       <ReaderPanelHeading icon="goal" tone="peach">知识目标</ReaderPanelHeading>
@@ -312,22 +370,7 @@ export function DeepLesson({ lang, topicIndex, onPractice, onMap }: ReaderPositi
         <h3>示例执行过程与边界</h3>
         {lesson.explanation.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
       </section>
-      {teaching.length > 0 && <p>下面有 {teaching.length} 个独立示例。每个小节的代码可单独复制、运行，并配有一道动手练习。</p>}
-      {teaching.map((part, index) => {
-        const id = `lesson-deepening-${lesson.id}-${index + 1}`;
-        const number = String(index + 1).padStart(2, "0");
-        return <section key={id} id={id} aria-labelledby={`${id}-title`}>
-          <h3 id={`${id}-title`}>{part.title}</h3>
-          <p>{part.concept}</p>
-          <p><strong>语法：</strong>{part.syntax}</p>
-          <StudioCodeExample lang={lang} code={part.code} output={part.output} stdin={part.stdin ?? ""} exampleId={`${id}-example`} title={`代码示例 ${number}`} />
-          <p><strong>执行过程：</strong>{part.walkthrough}</p>
-          {part.pitfall && <p><strong>易错点：</strong>{part.pitfall}</p>}
-          {part.application && <p><strong>实际应用：</strong>{part.application}</p>}
-          <p><strong>动手练习：</strong>{part.practice[0]}</p>
-          <p><strong>自检：</strong>{part.practice[1]}</p>
-        </section>;
-      })}
+      <Examples lesson={lesson} lang={lang} />
       <aside className="studio-reader-tip" aria-label="学习提示">
         <span data-tone="cream"><ReaderIcon name="bulb" /></span>
         <div><h3>学习提示</h3><p>先理解概念和执行过程，再阅读代码示例，最后进入在线实训完成修改与验证。</p></div>

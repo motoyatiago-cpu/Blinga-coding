@@ -11,8 +11,10 @@ function fixture(t) {
   for (const file of readdirSync(new URL('../drizzle/', import.meta.url)).filter((name) => name.endsWith('.sql')).sort()) {
     db.exec(readFileSync(new URL(`../drizzle/${file}`, import.meta.url), 'utf8'));
   }
+  const queries = [];
   const binding = {
     prepare(sql) {
+      queries.push(sql.trim());
       let args = [];
       return {
         bind(...values) { args = values; return this; },
@@ -52,8 +54,35 @@ function fixture(t) {
     const response = await request(`/api/forum/notifications${query}`, 'GET', user);
     return { response, body: await response.json() };
   };
-  return { db, request, reply, notifications };
+  return { db, request, reply, notifications, queries };
 }
+
+test('routine reads use migrated tables without schema writes or repeated schema checks', async (t) => {
+  const { request, queries } = fixture(t);
+  const unread = '/api/notifications/unread-count';
+  assert.equal((await request(unread, 'GET', 'alice')).status, 200);
+  assert.ok(queries.every(sql => /^(SELECT|PRAGMA)\b/i.test(sql)));
+  for (const path of [unread, '/api/progress', '/api/completions']) {
+    queries.length = 0;
+    assert.equal((await request(path, 'GET', 'alice')).status, 200);
+    assert.ok(queries.length <= 2 && queries.every(sql => /^SELECT\b/i.test(sql)), path);
+  }
+});
+
+test('stored progress remains user-specific and damaged data is not mistaken for a new account', async (t) => {
+  const { request, db } = fixture(t);
+  const progress = { activeLanguage: 'Go', topics: { Python: 4, Go: 0 } };
+  assert.equal((await request('/api/progress', 'PUT', 'alice', progress)).status, 200);
+  const read = async user => (await request('/api/progress', 'GET', user)).json();
+  assert.deepEqual((await read('alice')).progress, progress);
+  assert.deepEqual(await read('bob'), { progress: null });
+  for (const data of ['{', '[]', 'null']) {
+    db.prepare('UPDATE learning_progress SET topics_json = ? WHERE user_id = ?').run(data, 'alice');
+    const stored = await read('alice');
+    assert.equal(stored.progress, null);
+    assert.ok(stored.updatedAt);
+  }
+});
 
 test('creates deduplicated post, reply and mention notifications without self notifications or email exposure', async (t) => {
   const { db, reply, notifications } = fixture(t);

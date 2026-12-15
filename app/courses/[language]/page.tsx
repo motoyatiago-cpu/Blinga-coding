@@ -4,7 +4,7 @@ import { courseDefinitions, languageOrder } from "../../../data/course-content";
 import { buildCourseUrl } from "../../course-links";
 import { studioCourseGroups } from "../../studio-course-groups";
 import StudioNavigation from "../../studio-navigation";
-import { StudioLanguageMark } from "../../studio-reading";
+import { StudioLanguageMark } from "../../studio-language-mark";
 import "../../studio-reading.css";
 
 const courseBySlug = new Map<string, (typeof courseDefinitions)[typeof languageOrder[number]]>(

@@ -10,6 +10,11 @@ const extendedLanguages = [
   ["kotlin", "Kotlin", 111],
 ];
 
+async function readWorkspace() {
+  const files = ["learning-workspace.tsx", "studio-sandbox.tsx", "source-limits.ts", "use-progress-sync.ts"];
+  return (await Promise.all(files.map(file => readFile(new URL(`../app/${file}`, import.meta.url), "utf8")))).join("\n");
+}
+
 async function readLayout() {
   const sources = await Promise.all(["layout.tsx", "site-effects.tsx"].map((file) => readFile(new URL(`../app/${file}`, import.meta.url), "utf8")));
   return sources.join("\n");
@@ -175,7 +180,7 @@ test("new languages reach the existing judge adapter with isolated submissions",
 
 test("keeps the notes endpoint and persistent schema wired together", async () => {
   const [page, worker, schema, hosting] = await Promise.all([
-    readFile(new URL("../app/learning-workspace.tsx", import.meta.url), "utf8"),
+    readWorkspace(),
     readFile(new URL("../worker/index.ts", import.meta.url), "utf8"),
     readFile(new URL("../db/schema.ts", import.meta.url), "utf8"),
     readFile(new URL("../.openai/hosting.json", import.meta.url), "utf8"),
@@ -191,7 +196,7 @@ test("keeps the notes endpoint and persistent schema wired together", async () =
 });
 
 test("indexes every independent lesson for instant course search", async () => {
-  const page = await readFile(new URL("../app/learning-workspace.tsx", import.meta.url), "utf8");
+  const page = await readWorkspace();
 
   assert.match(page, /const courseSearchIndex: CourseSearchItem\[\]/);
   assert.match(page, /function findCourseMatches\(query: string\)/);
@@ -202,7 +207,7 @@ test("indexes every independent lesson for instant course search", async () => {
 
 test("makes AI requests cancellable and time-bounded", async () => {
   const [page, worker] = await Promise.all([
-    readFile(new URL("../app/learning-workspace.tsx", import.meta.url), "utf8"),
+    readWorkspace(),
     readFile(new URL("../worker/index.ts", import.meta.url), "utf8"),
   ]);
 
@@ -217,7 +222,7 @@ test("makes AI requests cancellable and time-bounded", async () => {
 
 test("uses AI knowledge answers without Brave or fabricated web sources", async () => {
   const [page, worker, envExample] = await Promise.all([
-    readFile(new URL("../app/learning-workspace.tsx", import.meta.url), "utf8"),
+    readWorkspace(),
     readFile(new URL("../worker/index.ts", import.meta.url), "utf8"),
     readFile(new URL("../.env.example", import.meta.url), "utf8"),
   ]);
@@ -235,7 +240,7 @@ test("uses AI knowledge answers without Brave or fabricated web sources", async 
 });
 
 test("keeps editor line numbers, cursor position, and indentation synchronized", async () => {
-  const page = await readFile(new URL("../app/learning-workspace.tsx", import.meta.url), "utf8");
+  const page = await readWorkspace();
 
   assert.match(page, /const lineNumbers = useMemo/);
   assert.match(page, /function syncEditorScroll/);
@@ -249,7 +254,7 @@ test("keeps editor line numbers, cursor position, and indentation synchronized",
 
 test("provides a reversible sandbox focus mode", async () => {
   const [page, css] = await Promise.all([
-    readFile(new URL("../app/learning-workspace.tsx", import.meta.url), "utf8"),
+    readWorkspace(),
     readFile(new URL("../app/studio-lab.css", import.meta.url), "utf8"),
   ]);
 
@@ -265,7 +270,7 @@ test("provides a reversible sandbox focus mode", async () => {
 });
 
 test("imports and downloads source files without an upload endpoint", async () => {
-  const page = await readFile(new URL("../app/learning-workspace.tsx", import.meta.url), "utf8");
+  const page = await readWorkspace();
 
   assert.match(page, /const sourceFileExtensions: Record<Lang, string\[\]>/);
   assert.match(page, /async function importSourceFile/);
@@ -278,7 +283,7 @@ test("imports and downloads source files without an upload endpoint", async () =
 
 test("protects source reset with confirmation and a timed undo", async () => {
   const [page, css] = await Promise.all([
-    readFile(new URL("../app/learning-workspace.tsx", import.meta.url), "utf8"),
+    readWorkspace(),
     readFile(new URL("../app/studio-lab.css", import.meta.url), "utf8"),
   ]);
 
@@ -316,7 +321,7 @@ test("adds a reusable and reduced-motion-safe GSAP hover layer", async () => {
 
 test("uses the desktop pet as the only floating AI entry", async () => {
   const [page, css] = await Promise.all([
-    readFile(new URL("../app/learning-workspace.tsx", import.meta.url), "utf8"),
+    readWorkspace(),
     readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
   ]);
 
@@ -330,7 +335,7 @@ test("uses the desktop pet as the only floating AI entry", async () => {
 
 test("moves, resizes, and restores the existing AI assistant panel", async () => {
   const [page, hook, css] = await Promise.all([
-    readFile(new URL("../app/learning-workspace.tsx", import.meta.url), "utf8"),
+    readWorkspace(),
     readFile(new URL("../app/use-draggable-ai-panel.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
   ]);
@@ -355,7 +360,7 @@ test("moves, resizes, and restores the existing AI assistant panel", async () =>
 
 test("provides a streamlined visual AI tutor workspace with working learning actions", async () => {
   const [page, icons, themeCss, hook] = await Promise.all([
-    readFile(new URL("../app/learning-workspace.tsx", import.meta.url), "utf8"),
+    readWorkspace(),
     readFile(new URL("../app/ai-assistant-icons.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/theme.css", import.meta.url), "utf8"),
     readFile(new URL("../app/use-draggable-ai-panel.ts", import.meta.url), "utf8"),
@@ -395,7 +400,7 @@ test("adds macOS graphite code surfaces and isolated Lenis scrolling", async () 
     readLayout(),
     readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
     readFile(new URL("../package.json", import.meta.url), "utf8"),
-    readFile(new URL("../app/learning-workspace.tsx", import.meta.url), "utf8"),
+    readWorkspace(),
   ]);
 
   assert.match(smoothScroll, /new Lenis\(\{/);
@@ -421,7 +426,7 @@ test("adds macOS graphite code surfaces and isolated Lenis scrolling", async () 
 });
 
 test("removes decorative and redundant UI prompts while preserving status feedback", async () => {
-  const page = await readFile(new URL("../app/learning-workspace.tsx", import.meta.url), "utf8");
+  const page = await readWorkspace();
 
   assert.doesNotMatch(page, /拖拽节点，直接编辑内容，并用颜色标记核心考点/);
   assert.doesNotMatch(page, /输入变化即时诊断，运行状态与终端结果动态同步/);
@@ -438,7 +443,7 @@ test("removes decorative and redundant UI prompts while preserving status feedba
 
 test("removes decorative uppercase eyebrow labels across learning and profile pages", async () => {
   const [page, coursePage, profile] = await Promise.all([
-    readFile(new URL("../app/learning-workspace.tsx", import.meta.url), "utf8"),
+    readWorkspace(),
     readFile(new URL("../app/courses/[language]/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/profile/profile-client.tsx", import.meta.url), "utf8"),
   ]);
@@ -473,7 +478,7 @@ test("removes decorative uppercase eyebrow labels across learning and profile pa
 test("applies the Blinga coding V2 product design system without replacing feature modules", async () => {
   const [css, page, graph, motion, smoothScroll] = await Promise.all([
     readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
-    readFile(new URL("../app/learning-workspace.tsx", import.meta.url), "utf8"),
+    readWorkspace(),
     readFile(new URL("../app/knowledge-graph.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/hover-bounce.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/smooth-scroll.tsx", import.meta.url), "utf8"),
@@ -497,7 +502,7 @@ test("applies the Blinga coding V2 product design system without replacing featu
 test("uses one-based lesson numbers in every public course URL", async () => {
   const [links, page, catalog, viewer, profile, reader] = await Promise.all([
     readFile(new URL("../app/course-links.ts", import.meta.url), "utf8"),
-    readFile(new URL("../app/learning-workspace.tsx", import.meta.url), "utf8"),
+    readWorkspace(),
     readFile(new URL("../app/courses/[language]/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/code-viewer-dialog.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/profile/profile-client.tsx", import.meta.url), "utf8"),
@@ -519,7 +524,7 @@ test("uses one-based lesson numbers in every public course URL", async () => {
 
 test("adds an accessible avatar menu and a dedicated personal workspace", async () => {
   const [page, menu, profile, css, nav] = await Promise.all([
-    readFile(new URL("../app/learning-workspace.tsx", import.meta.url), "utf8"),
+    readWorkspace(),
     readFile(new URL("../app/account-menu.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/profile/profile-client.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/profile/profile.css", import.meta.url), "utf8"),
@@ -653,7 +658,7 @@ test("adds username or email login, registration, password management, and guest
 
 test("stores authenticated run snapshots and opens saved code in an accessible viewer", async () => {
   const [page, profile, viewer, worker, profileWorker, schema, migration, css] = await Promise.all([
-    readFile(new URL("../app/learning-workspace.tsx", import.meta.url), "utf8"),
+    readWorkspace(),
     readFile(new URL("../app/profile/profile-client.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/code-viewer-dialog.tsx", import.meta.url), "utf8"),
     readFile(new URL("../worker/index.ts", import.meta.url), "utf8"),
@@ -687,7 +692,7 @@ test("stores authenticated run snapshots and opens saved code in an accessible v
 
 test("removes redundant sidebar glyphs and balances the learning and profile type scale", async () => {
   const [page, coursePage, profile, css, profileCss, motion] = await Promise.all([
-    readFile(new URL("../app/learning-workspace.tsx", import.meta.url), "utf8"),
+    readWorkspace(),
     readFile(new URL("../app/courses/[language]/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/profile/profile-client.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
@@ -752,7 +757,7 @@ test("restores rounded corners and omits active-device profile data", async () =
 test("applies the new reading hierarchy without touching the desktop pet", async () => {
   const [layout, page, catalog, css, pet, reader] = await Promise.all([
     readLayout(),
-    readFile(new URL("../app/learning-workspace.tsx", import.meta.url), "utf8"),
+    readWorkspace(),
     readFile(new URL("../app/courses/[language]/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/refined-dark-ui.css", import.meta.url), "utf8"),
     readFile(new URL("../app/web-pet/web-desktop-pet.tsx", import.meta.url), "utf8"),
@@ -805,7 +810,7 @@ test("keeps the account menu compact and exports mind maps as PDF only", async (
 
 test("removes passive microcopy while preserving functional error feedback", async () => {
   const [page, catalog, css, reader] = await Promise.all([
-    readFile(new URL("../app/learning-workspace.tsx", import.meta.url), "utf8"),
+    readWorkspace(),
     readFile(new URL("../app/courses/[language]/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/refined-dark-ui.css", import.meta.url), "utf8"),
     readFile(new URL("../app/studio-reading.tsx", import.meta.url), "utf8"),
@@ -832,7 +837,7 @@ test("adds a persistent light and dark theme without recoloring code tools", asy
     readLayout(),
     readFile(new URL("../app/theme-toggle.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/theme.css", import.meta.url), "utf8"),
-    readFile(new URL("../app/learning-workspace.tsx", import.meta.url), "utf8"),
+    readWorkspace(),
     readFile(new URL("../app/courses/[language]/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/profile/profile-client.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/forum/page.tsx", import.meta.url), "utf8"),

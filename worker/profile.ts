@@ -1,7 +1,4 @@
 import {
-  ensureColumn,
-  ensureAuthSchema,
-  ensureOwnershipColumns,
   getSessionUser,
   type AuthEnv,
   type AuthProvider,
@@ -58,7 +55,6 @@ async function tableExists(database: D1Database, table: string): Promise<boolean
 }
 
 async function readProfile(user: SessionUser, env: ProfileEnv): Promise<Response> {
-  await ensureAuthSchema(env.DB);
   const [preferences, links] = await Promise.all([
     env.DB
       .prepare(`
@@ -95,7 +91,6 @@ async function readProfile(user: SessionUser, env: ProfileEnv): Promise<Response
   let drafts: Array<Record<string, unknown>> = [];
   let notes: Array<Record<string, unknown>> = [];
   if (await tableExists(env.DB, "code_drafts")) {
-    await ensureOwnershipColumns(env.DB);
     const result = await env.DB
       .prepare(`
         SELECT language, topic_index, code, updated_at
@@ -383,7 +378,6 @@ async function countRows(
 
 async function overview(user: SessionUser, env: ProfileEnv): Promise<Response> {
   const userKey = `user:${user.id}`;
-  await ensureAuthSchema(env.DB);
   const [completed, runs, drafts, notes, progress] = await Promise.all([
     countRows(env.DB, "lesson_completions", "user_email", userKey),
     countRows(env.DB, "code_run_history", "user_email", userKey),
@@ -421,7 +415,6 @@ async function overview(user: SessionUser, env: ProfileEnv): Promise<Response> {
 }
 
 async function history(request: Request, user: SessionUser, env: ProfileEnv): Promise<Response> {
-  await ensureAuthSchema(env.DB);
   const url = new URL(request.url);
   const language = (url.searchParams.get("language") || "").slice(0, 64);
   const status = (url.searchParams.get("status") || "").slice(0, 24);
@@ -430,7 +423,6 @@ async function history(request: Request, user: SessionUser, env: ProfileEnv): Pr
   let runs: Array<Record<string, unknown>> = [];
 
   if (await tableExists(env.DB, "code_run_history")) {
-    await ensureColumn(env.DB, "code_run_history", "source_code", "TEXT");
     const conditions = ["user_email = ?"];
     const values: Array<string | number> = [userKey];
     if (language) {
@@ -514,7 +506,6 @@ async function history(request: Request, user: SessionUser, env: ProfileEnv): Pr
 }
 
 async function exportData(user: SessionUser, env: ProfileEnv): Promise<Response> {
-  await ensureAuthSchema(env.DB);
   const userKey = `user:${user.id}`;
   const result: Record<string, unknown> = {
     exportedAt: new Date().toISOString(),
@@ -596,7 +587,6 @@ export async function handleProfileRequest(
   if (!url.pathname.startsWith("/api/profile")) return null;
   const required = await requireUser(request, env);
   if (isResponse(required)) return required;
-  await ensureAuthSchema(env.DB);
 
   if (url.pathname === "/api/profile") {
     if (request.method === "GET") return readProfile(required, env);

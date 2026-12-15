@@ -32,28 +32,6 @@ function sameOrigin(request: Request): boolean {
   return origin === url.origin && request.headers.get("Sec-Fetch-Site") !== "cross-site";
 }
 
-async function ensureProjectProgressSchema(database: D1Database): Promise<void> {
-  await database.batch([
-    database.prepare(`
-      CREATE TABLE IF NOT EXISTS project_progress (
-        owner_key TEXT NOT NULL,
-        user_id TEXT,
-        language TEXT NOT NULL,
-        project_slug TEXT NOT NULL,
-        milestone_json TEXT NOT NULL,
-        status TEXT NOT NULL DEFAULT 'not_started',
-        write_window_started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        write_count INTEGER NOT NULL DEFAULT 0,
-        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        PRIMARY KEY (owner_key, language, project_slug)
-      )
-    `),
-    database.prepare(
-      "CREATE INDEX IF NOT EXISTS project_progress_owner_updated_idx ON project_progress (owner_key, updated_at DESC)",
-    ),
-  ]);
-}
-
 function normalizeSavedProgress(raw: string, milestoneIds: string[]): Record<string, ProjectProgressStatus> {
   let value: unknown;
   try {
@@ -112,7 +90,6 @@ export async function handleProjectRequest(
   const project = getProjectBlueprint(language, projectSlug);
   if (!project) return projectJson({ error: "项目标识无效" }, 404);
 
-  await ensureProjectProgressSchema(env.DB);
   const milestoneIds = project.milestones.map((milestone) => milestone.id);
   const existing = await readProgress(env.DB, principal.userKey, language, projectSlug);
 
