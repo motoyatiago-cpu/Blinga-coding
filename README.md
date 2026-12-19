@@ -47,7 +47,6 @@
 | 站点 | 地址 | 说明 |
 | --- | --- | --- |
 | 公开 Cloudflare Workers 站点 | [blinga-coding.motoyatiago.workers.dev](https://blinga-coding.motoyatiago.workers.dev) | 推荐访问入口，使用独立 D1 数据库 |
-| 原 ChatGPT Sites 站点 | [codeatlas-learning-lab.tahdsiukahdi.chatgpt.site](https://codeatlas-learning-lab.tahdsiukahdi.chatgpt.site) | 原有托管站点，实际访问范围取决于其访问策略 |
 
 > **当前状态说明：** Cloudflare 站点与原始站点使用独立数据，账户与学习数据不会自动同步。注册、登录、论坛和在线运行已在公开站点验证；AI 助教仍需配置新的服务端密钥（`LLM_API_KEY`），头像上传需先启用 R2。
 
