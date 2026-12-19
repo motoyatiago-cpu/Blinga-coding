@@ -22,6 +22,8 @@ Key facts as of 2026-12-19:
 
 **Who is it for?** Self-learners and programming beginners, instructors and training programs, and developers interested in the open-source implementation.
 
+**Public site status (as of 2026-12-19):** Registration, login, forum, and online code execution are verified on the public Cloudflare Workers site. The AI teaching assistant requires a new server-side `LLM_API_KEY`, and avatar upload requires R2 to be enabled; the Cloudflare site uses an independent D1 database and does not automatically sync with the original ChatGPT Sites site.
+
 **How to cite:** See “引用与署名” below for plain-text and BibTeX citation formats.
 
 ## Blinga coding 是什么？
