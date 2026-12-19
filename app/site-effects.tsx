@@ -9,7 +9,7 @@ import { WebDesktopPet } from "./web-pet";
 /** Keep existing application enhancements off the independent entrance surface. */
 export default function SiteEffects() {
   const pathname = usePathname();
-  const entrance = pathname === "/" || pathname === "/author";
+  const entrance = pathname === "/" || pathname === "/author" || pathname === "/login";
   useEffect(() => {
     if (!entrance) return;
     const previous = document.body.style.overflow;

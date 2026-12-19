@@ -49,6 +49,56 @@ test("entrance rejects off-site and authentication-loop redirects", () => {
   }
   assert.equal(safeReturnTo("?returnTo=%2Fforum"), "/forum");
   assert.equal(safeReturnTo(""), "/home");
+  assert.equal(safeReturnTo("", "/profile"), "/profile");
+  assert.equal(safeReturnTo("?returnTo=%2F%2Fevil.test", "/profile"), "/profile");
+  assert.equal(safeReturnTo("?returnTo=%2Fforum%3Fpost%3Dsample%23reply", "/profile"), "/forum?post=sample#reply");
+});
+
+test("restored login retains profile fallback, explicit return links and signed-in redirects", async (t) => {
+  const previous = globalThis.window;
+  const redirects = [];
+  globalThis.window = { location: { search: "", replace: path => redirects.push(path) } };
+  t.after(() => { if (previous === undefined) delete globalThis.window; else globalThis.window = previous; });
+  const root = { getElementById: () => null, querySelector: () => null };
+  t.mock.method(globalThis, "fetch", async () => Response.json({ authenticated: true, providers: {} }));
+  const options = { defaultReturnTo: "/profile", redirectAuthenticated: true };
+  const handlers = createAuthHandlers(root, new AbortController().signal, options);
+  const result = await handlers.login({ identifier: "sample_user", password: "not-a-real-password1", remember: false });
+  assert.equal(result.redirectTo, "/profile");
+  assert.deepEqual(redirects, ["/profile"]);
+
+  window.location.search = "?returnTo=%2Fforum%3Fpost%3Dsample%23reply";
+  const returning = createAuthHandlers(root, new AbortController().signal, options);
+  assert.equal((await returning.login({ identifier: "sample_user", password: "not-a-real-password1", remember: false })).redirectTo, "/forum?post=sample#reply");
+  assert.equal(redirects.at(-1), "/forum?post=sample#reply");
+
+  redirects.length = 0;
+  const controller = new AbortController();
+  controller.abort();
+  createAuthHandlers(root, controller.signal, options);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(redirects, []);
+  // The original public entrance must not force an already signed-in visitor away.
+  createAuthHandlers(root, new AbortController().signal);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(redirects, []);
+});
+
+test("login reuses the original water, characters and isolated monochrome account surface", async () => {
+  const read = file => readFile(new URL(`../app/${file}`, import.meta.url), "utf8");
+  const [login, page, template, css, effects] = await Promise.all([
+    "login/login-client.tsx", "entrance/entrance-page.tsx", "entrance/entrance-template.tsx", "entrance/entrance.css", "site-effects.tsx",
+  ].map(read));
+  assert.match(login, /<EntrancePage defaultReturnTo="\/profile" redirectAuthenticated/);
+  assert.doesNotMatch(login, /StudioAuthFrame|pastel-coding-hero/);
+  assert.match(page, /import\("\.\/water-renderer\.js"\)/);
+  assert.match(page, /createPortal/);
+  assert.match(page, /waterScope\?\.dispose/);
+  assert.match(template, /<canvas id="c"/);
+  for (const character of ["purple", "orange", "black", "yellow"]) assert.match(template, new RegExp(`pal--${character}`));
+  assert.match(css, /--ink: #151716/);
+  assert.doesNotMatch(css, /#dd435f|new site palette/);
+  assert.match(effects, /pathname === "\/login"/);
 });
 
 test("login and registration use existing API payloads and require a real session", async (t) => {

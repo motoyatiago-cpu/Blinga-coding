@@ -253,7 +253,7 @@ export default function EntranceTemplate() {
                     <span>微软</span>
                   </button>
                   
-<a className="social-action guest-entry" href="/home" aria-label="进入网站，浏览公开课程">进入网站</a>
+<a className="social-action guest-entry" href="/home" aria-label="进入网站，浏览公开课程" title="无需登录，仅浏览公开课程">进入网站</a>
                 </div>
               </div>
 

@@ -607,7 +607,7 @@ test("adds username or email login, registration, password management, and guest
   const [auth, profile, login, register, loginCss, menu, passwordMigration, usernameMigration, schema] = await Promise.all([
     readFile(new URL("../worker/auth.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/profile/profile-client.tsx", import.meta.url), "utf8"),
-    readFile(new URL("../app/login/login-client.tsx", import.meta.url), "utf8"),
+    Promise.all(["login/login-client.tsx", "entrance/entrance-page.tsx", "entrance/entrance-template.tsx", "entrance/auth-api.ts"].map(file => readFile(new URL(`../app/${file}`, import.meta.url), "utf8"))).then(parts => parts.join("\n")),
     readFile(new URL("../app/register/register-client.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/login/login.css", import.meta.url), "utf8"),
     readFile(new URL("../app/account-menu.tsx", import.meta.url), "utf8"),
@@ -637,10 +637,12 @@ test("adds username or email login, registration, password management, and guest
   assert.match(login, /账号或邮箱/);
   assert.match(login, /30 天内保持登录/);
   assert.match(login, /忘记密码？/);
-  assert.match(login, /href="\/register"/);
+  assert.match(login, /id="register-fields"/);
+  assert.match(login, /id="mode-switch-button"/);
   assert.match(login, /访客浏览/);
   assert.match(login, /无需登录，仅浏览公开课程/);
-  assert.match(login, /fetch\("\/api\/auth\/password\/login"/);
+  assert.match(login, /fetch\(`\/api\/auth\/password\/\$\{kind\}`/);
+  assert.match(login, /submit\("login", \{ loginIdentifier: identifier, password, remember \}\)/);
   assert.match(login, /safeReturnTo/);
   assert.match(register, /fetch\("\/api\/auth\/password\/register"/);
   assert.match(register, /pattern="\[A-Za-z0-9_\]\{4,20\}"/);
@@ -867,9 +869,12 @@ test("adds a persistent light and dark theme without recoloring code tools", asy
   assert.match(themeCss, /:is\(\.code-example,\.sandbox,\.run-history,\.code-viewer-dialog/);
   assert.match(page, /<StudioNavigation /);
   assert.match(coursePage, /<StudioNavigation \/>/);
-  for (const source of [nav, profile, forum, login, register]) {
+  for (const source of [nav, profile, forum, register]) {
     assert.match(source, /<ThemeToggle/);
   }
+  // The restored water login deliberately owns its original isolated palette.
+  assert.match(login, /<EntrancePage/);
+  assert.doesNotMatch(login, /localStorage|dataset\.theme|StudioAuthFrame/);
 });
 
 test("server-renders the personal workspace route", async () => {
@@ -887,8 +892,8 @@ test("server-renders the password and guest login route", async () => {
   const html = await response.text();
   assert.match(html, /登录 · Blinga coding/);
   assert.match(html, /访客浏览/);
-  assert.match(html, /账号或邮箱/);
-  assert.match(html, /密码/);
+  assert.match(html, /正在加载水面登录页/);
+  assert.doesNotMatch(html, /studio-auth-hero|pastel-coding-hero/);
 });
 
 test("server-renders the account registration route", async () => {

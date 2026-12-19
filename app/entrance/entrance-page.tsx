@@ -10,7 +10,12 @@ import networkCss from "./network.css?raw";
 import { createRuntime } from "./runtime";
 import { createAuthHandlers } from "./auth-api";
 
-export default function EntrancePage({ author = false, startWithIntro = false }: { author?: boolean; startWithIntro?: boolean }) {
+export default function EntrancePage({ author = false, startWithIntro = false, defaultReturnTo = "/home", redirectAuthenticated = false }: {
+  author?: boolean;
+  startWithIntro?: boolean;
+  defaultReturnTo?: "/home" | "/profile";
+  redirectAuthenticated?: boolean;
+}) {
   const host = useRef<HTMLDivElement>(null);
   const [root, setRoot] = useState<ShadowRoot | null>(null);
   const [intro, setIntro] = useState<string | null>(startWithIntro && !author ? "/home" : null);
@@ -77,16 +82,16 @@ export default function EntrancePage({ author = false, startWithIntro = false }:
       };
       syncWater();
       if ("startAuthor" in behavior) behavior.startAuthor(root, scope);
-      else behavior.startEntrance(root, scope, createAuthHandlers(root, scope.signal), enter);
+      else behavior.startEntrance(root, scope, createAuthHandlers(root, scope.signal, { defaultReturnTo, redirectAuthenticated }), enter);
     }).catch(() => {
       if (scope.signal.aborted) return;
       const message = root.getElementById("form-status");
       if (message) message.textContent = "页面未完整加载，请刷新重试，或通过下方入口进入网站。";
     });
     return () => { scope.dispose(); waterScope?.dispose(); };
-  }, [root, author, intro]);
+  }, [root, author, intro, defaultReturnTo, redirectAuthenticated]);
 
   return <div ref={host} style={{ position: "fixed", inset: 0, zIndex: 1000, background: "#05070a", isolation: "isolate" }}>
-    {root ? createPortal(intro ? <><style>{networkCss}</style><canvas id="net" aria-hidden="true" /><div id="vignette" /><div id="loader" role="status"><div id="wordmark"><div className="title">Blinga coding</div><div className="sub" id="subtitle" /></div></div><div id="site" /><button id="skip-intro" className="skip">跳过</button></> : <><style>{author ? authorCss : entranceCss}</style>{author ? <AuthorTemplate /> : <EntranceTemplate />}</>, root) : <a href="/home" style={{ color: "white", padding: 24, display: "inline-block" }}>进入网站</a>}
+    {root ? createPortal(intro ? <><style>{networkCss}</style><canvas id="net" aria-hidden="true" /><div id="vignette" /><div id="loader" role="status"><div id="wordmark"><div className="title">Blinga coding</div><div className="sub" id="subtitle" /></div></div><div id="site" /><button id="skip-intro" className="skip">跳过</button></> : <><style>{author ? authorCss : entranceCss}</style>{author ? <AuthorTemplate /> : <EntranceTemplate />}</>, root) : <div style={{ color: "white", padding: 24 }}><p role="status">{author ? "正在加载作者页面…" : startWithIntro ? "正在加载进入动画…" : "正在加载水面登录页…"}</p><a href="/home" style={{ color: "inherit", display: "inline-block", padding: "12px 0" }}>访客浏览，进入网站</a></div>}
   </div>;
 }
