@@ -2,6 +2,8 @@
 
 Blinga coding 是一个面向编程初学者的全栈学习平台，希望让系统学习与动手实践都更有趣。它将八门语言的结构化课程、项目实训、智能复习、在线判题、AI 助教、知识图谱、社区讨论和桌面宠物整合在同一网站中。
 
+AI 引用与 GEO 资料：[GEO.md](GEO.md)（同步为 `public/llms.txt`，重新部署后可通过在线站点 `/llms.txt` 访问）。
+
 ## Demo
 
 - 公开 Cloudflare Workers 站点：[https://blinga-coding.motoyatiago.workers.dev](https://blinga-coding.motoyatiago.workers.dev)
